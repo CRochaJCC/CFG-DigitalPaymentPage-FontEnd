@@ -3,7 +3,7 @@
 **Feature Branch**: `001-account-verification`  
 **Created**: 2026-11-27  
 **Status**: Draft  
-**Input**: User description: "Create a responsive Vue.js frontend where a customer enters an account number and at least one of Postal Code or an adult Date of Birth, validates the information locally, and sees the supplied Canaccede Financial Group banner at the top of the page."
+**Input**: User description: "Create a responsive Vue.js frontend where a customer enters an account number and at least one of Postal Code or an adult Date of Birth, validates the information locally, and sees the supplied banner above the form."
 
 ## User Scenarios & Testing
 
@@ -63,24 +63,45 @@ As a customer, I want the verification page to adapt to my screen so that I can 
 
 ### User Story 4 - See the organization banner (Priority: P2)
 
-As a customer, I want to see the supplied organization banner at the top of the page so that I can identify who is providing the account form.
+As a customer, I want to see the organization's banner at the top of the page so that I can identify who is providing the account form.
 
-**Why this priority**: The supplied banner establishes the organization's identity and support message.
-
-**Independent Test**: Open the page at desktop and mobile viewport sizes and verify that the supplied banner appears above the form, remains legible, and is not distorted or clipped.
+**Independent Test**: Open the page at desktop and mobile viewport sizes and verify that the banner spans the top of the page and has an accessible name.
 
 #### Acceptance Scenarios
 
-1. **Given** the customer opens the page, **When** the page is displayed, **Then** the supplied `src/components/Banner.png` image appears above the account verification form.
-2. **Given** the customer opens the page on a mobile, tablet, or desktop viewport, **When** the banner is displayed, **Then** it scales to the available content width without distortion, clipping, or horizontal overflow.
-3. **Given** the customer uses assistive technology, **When** the banner image is encountered, **Then** it has alternative text identifying Canaccede Financial Group and its support message.
+1. **Given** the customer opens the page, **When** the page is displayed, **Then** the supplied `src/components/Banner.png` appears as the banner background.
+2. **Given** the customer opens the page at a supported viewport size, **When** the banner is displayed, **Then** it spans the page width and displays the artwork without black padding.
+3. **Given** the customer uses assistive technology, **When** the banner is encountered, **Then** it has an accessible name identifying Canaccede Financial Group and its support message.
+
+### User Story 5 - Read customer payment information (Priority: P1)
+
+As a customer, I want to read an introduction to the payment portal beside the verification form so that I understand how to make a payment and request assistance.
+
+**Independent Test**: Open the page at desktop and mobile viewport sizes and verify that the welcome information is readable and the form remains usable.
+
+#### Acceptance Scenarios
+
+1. **Given** the customer opens the page on a desktop, **When** the payment portal is displayed, **Then** the welcome title and information appear to the left of the verification form.
+2. **Given** the customer opens the page on a narrow viewport, **When** the payment portal is displayed, **Then** the welcome information appears before the form without horizontal scrolling.
+3. **Given** the customer reads the welcome information, **When** the text is displayed, **Then** it explains secure ZoomRails payments, identity authentication, and how to get customer assistance in English.
+
+### User Story 6 - View the complete page without scrolling (Priority: P2)
+
+As a customer using a desktop or laptop, I want the banner, welcome information, verification form, and footer to fit in one screen so that I can see the complete page without vertical scrolling.
+
+**Independent Test**: Open the page at 1366 × 768 and 1440 × 1000 CSS-pixel desktop viewports and verify that the complete page is visible without vertical scrolling.
+
+#### Acceptance Scenarios
+
+1. **Given** the customer opens the page at 1366 × 768 or 1440 × 1000 CSS pixels, **When** the page is displayed, **Then** the banner, welcome information, form, and footer are visible without vertical scrolling.
+2. **Given** the customer opens the page on a viewport too short or narrow to fit all content legibly, **When** the page is displayed, **Then** all content remains readable and available through normal scrolling rather than being clipped or hidden.
 
 ## Requirements
 
 ### Functional Requirements
 
 - **FR-001**: The frontend MUST be implemented with Vue.js.
-- **FR-002**: All user-facing labels, validation messages, and status messages MUST be in English.
+- **FR-002**: All user-facing content MUST be in English.
 - **FR-003**: The form MUST provide an Account Number text field that is required and accepts no more than 30 characters.
 - **FR-004**: The form MUST provide an optional Postal Code field that accepts digits only. Leading zeros MUST be preserved.
 - **FR-005**: The form MUST provide an optional Date of Birth field with a calendar date picker, required when Postal Code is empty.
@@ -100,11 +121,13 @@ As a customer, I want to see the supplied organization banner at the top of the 
 - **FR-016**: On narrow mobile viewports, the Postal Code and Date of Birth fields MUST stack vertically when side-by-side presentation would make them difficult to use.
 - **FR-017**: The form MUST retain the same validation rules and behavior across viewport sizes.
 - **FR-018**: Automated responsive tests MUST verify the page at minimum at viewport widths of 320, 390, 768, and 1440 CSS pixels, including a state with validation feedback displayed.
-- **FR-019**: The supplied `src/components/Banner.png` MUST be displayed above the account verification form.
-- **FR-020**: The banner MUST scale to the available content width without distortion, clipping, or causing horizontal overflow at supported viewport sizes.
-- **FR-021**: The banner MUST have meaningful English alternative text identifying Canaccede Financial Group and the banner's support message.
-- **FR-022**: Automated tests MUST cover the adult date cutoff, including the cutoff date, the first disallowed date, available years, and recalculation when the current date changes.
-- **FR-023**: Automated tests MUST verify that the supplied banner appears above the form and remains accessible and responsive.
+- **FR-019**: Automated tests MUST cover the adult date cutoff, including the cutoff date, the first disallowed date, available years, and recalculation when the current date changes.
+- **FR-020**: The supplied `src/components/Banner.png` MUST appear as a centered, non-repeating background spanning the full page width without black padding.
+- **FR-021**: The banner MUST have an accessible name identifying Canaccede Financial Group and its support message.
+- **FR-022**: The page MUST display the English welcome title and customer payment information to the left of the verification form on desktop viewports.
+- **FR-023**: At narrow viewports, the customer payment information MUST appear before the form in a single-column layout without horizontal scrolling.
+- **FR-024**: At desktop viewports of 1366 × 768 and 1440 × 1000 CSS pixels, the banner, customer payment information, form, and footer MUST fit without vertical scrolling.
+- **FR-025**: If the viewport is too short or narrow to fit all page content legibly, the page MUST preserve readable content and allow normal scrolling instead of clipping or hiding content.
 
 ### Key Entities
 
@@ -112,7 +135,8 @@ As a customer, I want to see the supplied organization banner at the top of the 
 - **Postal Code**: Optional customer-provided digits-only text; required when Date of Birth is empty.
 - **Date of Birth**: Optional customer-selected calendar date on or before the date 18 calendar years before today; required when Postal Code is empty.
 - **Adult eligibility cutoff**: The current date minus 18 calendar years, calculated at runtime. The cutoff date is included; later dates are not eligible.
-- **Organization banner**: The supplied Canaccede Financial Group image displayed above the form with meaningful alternative text.
+- **Organization banner**: The supplied Canaccede Financial Group image displayed above the form as a CSS background with an accessible name.
+- **Customer payment information**: An English welcome title and explanatory text about ZoomRails payments, identity authentication, and customer assistance.
 - **Form Validation Result**: Local outcome indicating that all required fields and supplied values satisfy the form rules. It does not represent verification of an account or identity.
 
 ## Assumptions
@@ -144,3 +168,4 @@ As a customer, I want to see the supplied organization banner at the top of the 
 - **SC-010**: The date picker shows no year later than the year containing the adult eligibility cutoff and makes every later date in the cutoff year unavailable.
 - **SC-011**: The adult eligibility cutoff updates automatically with the current date and is not tied to a fixed year.
 - **SC-012**: The supplied banner appears above the form, scales without distortion or clipping at the supported viewport widths, and has meaningful alternative text.
+- **SC-013**: At desktop viewports of 1366 × 768 and 1440 × 1000 CSS pixels, the entire page is visible without vertical scrolling.

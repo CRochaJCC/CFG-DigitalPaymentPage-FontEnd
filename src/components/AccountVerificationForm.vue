@@ -102,7 +102,7 @@ function formatDate(value) {
   <section class="form-card" aria-labelledby="form-title">
     <div class="card-heading">
       <span class="eyebrow">CUSTOMER VERIFICATION</span>
-      <h1 id="form-title">Verify your account</h1>
+      <h2 id="form-title">Verify your account</h2>
       <p>Enter your account number and one of the details below to continue.</p>
     </div>
 

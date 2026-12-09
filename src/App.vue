@@ -1,16 +1,23 @@
 <template>
   <div class="page-shell">
-    <div class="site-banner">
-        <img :src="bannerImage" alt="Canaccede Financial Group. We are here to help." />
-    </div>
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="Account Services home">
-        <img :src="logoImage" alt="CanAccede International Management Ltd" />
-      </a>
-    </header>
+    <div
+      class="site-banner"
+      role="img"
+      aria-label="Canaccede Financial Group. We are here to help."
+    ></div>
 
     <main class="main-content">
-      <AccountVerificationForm />
+      <div class="verification-layout">
+        <section class="customer-info" lang="en" aria-labelledby="welcome-title">
+          <h1 id="welcome-title">Welcome to the payment portal</h1>
+          <p>
+            Here you can make secure online payments through the ZoomRails platform. To continue, we
+            need to authenticate your identity. If you need assistance, please contact our Customer
+            Experience line.
+          </p>
+        </section>
+        <AccountVerificationForm />
+      </div>
     </main>
 
     <footer class="site-footer">
@@ -35,7 +42,5 @@
 </template>
 
 <script setup>
-import bannerImage from './components/Banner.png'
-import logoImage from './components/logo.png'
 import AccountVerificationForm from './components/AccountVerificationForm.vue'
 </script>

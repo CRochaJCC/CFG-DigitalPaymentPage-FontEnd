@@ -49,58 +49,55 @@ a:focus-visible {
 }
 
 .site-banner {
-  display: flex;
+  flex: 0 0 auto;
   width: 100%;
-  justify-content: center;
+  aspect-ratio: 2172 / 328;
+  background-color: #0d54a0;
+  background-image: url('./components/Banner.png');
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 
-.site-banner-inner {
-  width: min(100%, 1120px);
-}
-
-.site-banner img {
-  display: block;
-  width: 100%;
-  height: 200px;
-  aspect-ratio: 1900 / 294;
-  object-fit: fill;
-  margin-inline: auto;
-}
-
-.site-header,
 .site-footer {
   display: flex;
   width: min(100% - 64px, 1120px);
   margin-inline: auto;
 }
 
-.site-header {
-  min-height: 76px;
-  align-items: center;
-  border-bottom: 1px solid rgba(198, 211, 224, 0.7);
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-.brand img {
-  display: block;
-  width: min(100%, 130px);
-  height: auto;
-}
-
-.site-footer {
-  display: flex;
-}
-
 .main-content {
   display: grid;
   flex: 1;
   place-items: center;
-  padding: 48px 24px 56px;
+  padding: 20px 24px;
+}
+
+.verification-layout {
+  display: grid;
+  width: min(100%, 1120px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+}
+
+.customer-info {
+  max-width: 440px;
+}
+
+.customer-info h1 {
+  margin: 0 0 20px;
+  color: var(--navy);
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 700;
+  letter-spacing: -1.4px;
+  line-height: 1.12;
+}
+
+.customer-info p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.75;
 }
 
 .form-card {
@@ -123,7 +120,7 @@ a:focus-visible {
   letter-spacing: 1.45px;
 }
 
-h1 {
+.card-heading h2 {
   margin: 10px 0 9px;
   color: var(--navy);
   font-family: system-ui, 'Segoe UI', sans-serif;
@@ -532,13 +529,8 @@ h1 {
 }
 
 @media (max-width: 600px) {
-  .site-header,
   .site-footer {
     width: min(100% - 36px, 1120px);
-  }
-
-  .site-header {
-    min-height: 64px;
   }
 
   .main-content {
@@ -567,11 +559,23 @@ h1 {
   }
 }
 
-@media (max-height: 900px) {
-  .site-header {
-    min-height: 56px;
+@media (max-width: 960px) {
+  .verification-layout {
+    width: min(100%, 560px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
   }
 
+  .customer-info {
+    max-width: none;
+  }
+
+  .customer-info h1 {
+    font-size: clamp(30px, 7vw, 42px);
+  }
+}
+
+@media (max-height: 1000px) {
   .main-content {
     padding-top: 12px;
     padding-bottom: 12px;
@@ -637,7 +641,7 @@ h1 {
     margin-bottom: 12px;
   }
 
-  h1 {
+  .card-heading h2 {
     margin-top: 6px;
     margin-bottom: 5px;
     font-size: clamp(22px, 3vw, 26px);
@@ -672,6 +676,104 @@ h1 {
   .site-footer {
     padding-top: 8px;
     padding-bottom: 8px;
+  }
+}
+
+@media (max-height: 800px) {
+  .form-card {
+    padding: 12px 30px 8px;
+  }
+
+  .card-heading {
+    margin-bottom: 8px;
+  }
+
+  .verification-form {
+    gap: 8px;
+  }
+
+  .field input,
+  .date-selection-trigger {
+    min-height: 36px;
+  }
+
+  .field-help,
+  .field-error {
+    min-height: 10px;
+    margin-top: 2px;
+  }
+
+  .field-group {
+    padding-top: 8px;
+  }
+
+  .field-group-heading {
+    margin-bottom: 6px;
+  }
+
+  .validate-button {
+    min-height: 38px;
+  }
+
+  .privacy-note {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+
+  .site-footer {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+}
+
+@media (max-height: 800px) and (min-width: 961px) {
+  .main-content {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .form-card {
+    padding: 10px 30px 6px;
+  }
+
+  .card-heading {
+    margin-bottom: 6px;
+  }
+
+  .card-heading h2 {
+    margin: 4px 0;
+    font-size: clamp(22px, 3vw, 26px);
+  }
+
+  .verification-form {
+    gap: 6px;
+  }
+
+  .field input,
+  .date-selection-trigger {
+    min-height: 34px;
+  }
+
+  .field-group {
+    padding-top: 6px;
+  }
+
+  .field-group-heading {
+    margin-bottom: 5px;
+  }
+
+  .validate-button {
+    min-height: 36px;
+  }
+
+  .privacy-note {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+
+  .site-footer {
+    padding-top: 4px;
+    padding-bottom: 4px;
   }
 }
 
