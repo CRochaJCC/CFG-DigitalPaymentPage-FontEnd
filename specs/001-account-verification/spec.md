@@ -21,7 +21,7 @@ As a customer, I want to enter my account number and one additional identifying 
 2. **Given** the customer leaves Account Number empty, **When** they select "Validate", **Then** the form reports that Account Number is required and does not report successful validation.
 3. **Given** the customer enters an Account Number of 30 characters, **When** they select "Validate" and provide a valid Postal Code or Date of Birth, **Then** the account number passes its length validation.
 4. **Given** the customer enters an Account Number longer than 30 characters, **When** they edit the field, **Then** the field does not accept more than 30 characters.
-5. **Given** the customer enters a Postal Code containing non-digit characters, **When** they select "Validate", **Then** the form reports that Postal Code may contain digits only.
+5. **Given** the customer enters a Postal Code containing non-alphanumeric characters, **When** they select "Validate", **Then** the form reports that Postal Code may contain letters and numbers only.
 6. **Given** the customer enters neither Postal Code nor Date of Birth, **When** they select "Validate", **Then** the form reports that at least one of the two fields is required.
 7. **Given** the customer enters a valid Account Number and a valid Postal Code, **And** leaves Date of Birth empty, **When** they select "Validate", **Then** the form passes local validation.
 8. **Given** the customer enters a valid Account Number and selects a Date of Birth, **And** leaves Postal Code empty, **When** they select "Validate", **Then** the form passes local validation.
@@ -103,7 +103,7 @@ As a customer using a desktop or laptop, I want the banner, welcome information,
 - **FR-001**: The frontend MUST be implemented with Vue.js.
 - **FR-002**: All user-facing content MUST be in English.
 - **FR-003**: The form MUST provide an Account Number text field that is required and accepts no more than 30 characters.
-- **FR-004**: The form MUST provide an optional Postal Code field that accepts digits only. Leading zeros MUST be preserved.
+- **FR-004**: The form MUST provide an optional Postal Code field that accepts letters and numbers only. Leading zeros MUST be preserved.
 - **FR-005**: The form MUST provide an optional Date of Birth field with a calendar date picker, required when Postal Code is empty.
 - **FR-005a**: The Date of Birth picker MUST allow selection only for dates on or before the current date minus 18 calendar years. The cutoff date itself MUST be selectable.
 - **FR-005b**: The picker MUST dynamically derive its latest selectable year and date from the current date; it MUST NOT use a hard-coded adult cutoff year.

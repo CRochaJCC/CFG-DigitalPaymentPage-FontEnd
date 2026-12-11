@@ -51,18 +51,21 @@ a:focus-visible {
 .site-banner {
   flex: 0 0 auto;
   width: 100%;
-  aspect-ratio: 2172 / 328;
+  aspect-ratio: 1200 / 107;
   background-color: #0d54a0;
   background-image: url('./components/Banner.png');
   background-position: center;
   background-repeat: no-repeat;
-  background-size: cover;
+  background-size: 100% auto;
 }
 
 .site-footer {
   display: flex;
-  width: min(100% - 64px, 1120px);
-  margin-inline: auto;
+  position: relative;
+  width: 100%;
+  margin-inline: 0;
+  --footer-inline-padding: clamp(24px, 4vw, 64px);
+  padding-inline: var(--footer-inline-padding);
 }
 
 .main-content {
@@ -72,12 +75,74 @@ a:focus-visible {
   padding: 20px 24px;
 }
 
+.payment-main {
+  width: 100%;
+  place-items: start center;
+  padding: 30px clamp(24px, 4vw, 64px) 36px;
+}
+
 .verification-layout {
   display: grid;
   width: min(100%, 1120px);
   grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
   align-items: center;
   gap: clamp(32px, 5vw, 72px);
+}
+
+.verification-layout.payment-flow-layout {
+  width: 100%;
+  max-width: 1440px;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 0;
+}
+
+.payment-flow-layout > .payment-setup,
+.payment-flow-layout > .payment-flow-message {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+.payment-setup {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.payment-flow-message {
+  width: 100%;
+  min-height: 240px;
+  align-content: start;
+  justify-items: start;
+  padding: 30px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.payment-setup .card-heading {
+  position: relative;
+  width: 100%;
+  padding: 8px 0 22px;
+}
+
+.payment-setup .card-heading::after,
+.debt-summary::after,
+.balance-breakdown::after {
+  position: absolute;
+  right: calc(50% - 50vw + clamp(24px, 4vw, 64px));
+  bottom: 0;
+  left: calc(50% - 50vw + clamp(24px, 4vw, 64px));
+  height: 1px;
+  background: rgba(198, 211, 224, 0.85);
+  content: '';
+}
+
+.debt-summary.details-expanded::after {
+  display: none;
 }
 
 .customer-info {
@@ -101,7 +166,10 @@ a:focus-visible {
 }
 
 .form-card {
+  display: flex;
   width: min(100%, 560px);
+  min-height: 580px;
+  flex-direction: column;
   padding: 42px 44px 30px;
   border: 1px solid #e4eaf0;
   border-radius: 18px;
@@ -140,6 +208,13 @@ a:focus-visible {
 .verification-form {
   display: grid;
   gap: 23px;
+}
+
+.form-card .verification-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-evenly;
 }
 
 .field,
@@ -274,6 +349,11 @@ a:focus-visible {
   font-size: 12px;
 }
 
+.date-picker-back:disabled {
+  color: #aab4bf;
+  cursor: not-allowed;
+}
+
 .date-picker-close {
   color: var(--muted);
   font-size: 18px;
@@ -357,8 +437,17 @@ a:focus-visible {
 }
 
 .field-group {
+  position: relative;
   padding-top: 21px;
+}
+
+.form-card .field-group::before {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  left: 0;
   border-top: 1px solid #edf1f4;
+  content: '';
 }
 
 .field-group-heading {
@@ -366,7 +455,7 @@ a:focus-visible {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 15px;
+  margin-bottom: 20px;
 }
 
 .group-title {
@@ -411,8 +500,20 @@ a:focus-visible {
   background: var(--blue-dark);
 }
 
+.validate-button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
 .validate-button:active {
   transform: translateY(1px);
+}
+
+.payment-form > .validate-button {
+  width: min(220px, 100%);
+  min-height: 44px;
+  justify-self: center;
+  margin-inline: auto;
 }
 
 .validate-button svg {
@@ -436,6 +537,220 @@ a:focus-visible {
   border: 1px solid #c9e6d5;
   background: #f1faf4;
   color: #286744;
+}
+
+.error-status {
+  border: 1px solid #f1c7cb;
+  background: #fff5f5;
+  color: var(--error);
+}
+
+.account-details-message {
+  display: grid;
+  gap: 16px;
+}
+
+.account-details-message h2,
+.payment-fields h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 18px;
+}
+
+.account-details-message p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.demo-notice {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #f0dda8;
+  border-radius: 7px;
+  background: #fff9e9;
+  color: #745b1d;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.debt-summary {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px 0;
+  background: transparent;
+}
+
+.summary-label {
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.summary-amount {
+  color: var(--navy);
+  font-size: 25px;
+  font-variant-numeric: tabular-nums;
+}
+
+.info-button {
+  padding: 8px 10px;
+  border: 1px solid #bdd0df;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--blue-dark);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.balance-breakdown {
+  display: grid;
+  position: relative;
+  gap: 10px;
+  padding: 16px 0 20px;
+  background: transparent;
+}
+
+.balance-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #41586c;
+  font-size: 12px;
+}
+
+.balance-row span:last-child {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.payment-form {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.payment-fields {
+  display: grid;
+  gap: 16px;
+}
+
+.payment-fields {
+  grid-template-columns: minmax(220px, 0.8fr) minmax(260px, 1.2fr);
+  align-items: start;
+  column-gap: clamp(24px, 5vw, 64px);
+}
+
+.payment-fields h3 {
+  grid-column: 1 / -1;
+}
+
+.payment-type-options {
+  grid-column: 1;
+}
+
+.payment-amount-field,
+.minimum-payment-contact {
+  grid-column: 1;
+}
+
+.recurring-fields {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+
+.payment-fields h3 {
+  margin-bottom: 2px;
+}
+
+.payment-type-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.payment-type-options legend {
+  margin-bottom: 8px;
+  color: #243b52;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.payment-type-option {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #243b52;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.payment-type-option input {
+  margin: 0;
+  accent-color: var(--blue);
+}
+
+.recurring-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.payment-form select {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid #ccd7e2;
+  border-radius: 8px;
+  background: #fff;
+  color: #20364c;
+  font: inherit;
+  font-size: 13px;
+}
+
+.amount-input {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 8px;
+  padding-left: 13px;
+  border: 1px solid #ccd7e2;
+  border-radius: 8px;
+  color: #41586c;
+}
+
+.amount-input input {
+  min-height: 46px;
+  padding-left: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.amount-input input:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.minimum-payment-contact {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.minimum-payment-contact a {
+  color: var(--blue-dark);
+  font-weight: 600;
 }
 
 .privacy-note {
@@ -468,10 +783,19 @@ a:focus-visible {
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
-  padding: 22px 0;
-  border-top: 1px solid rgba(198, 211, 224, 0.7);
+  padding-block: 22px;
   color: #78889a;
   font-size: 11px;
+}
+
+.site-footer::before {
+  position: absolute;
+  top: 0;
+  right: var(--footer-inline-padding);
+  left: var(--footer-inline-padding);
+  height: 1px;
+  background: rgba(198, 211, 224, 0.7);
+  content: '';
 }
 
 .footer-contact h2,
@@ -530,7 +854,15 @@ a:focus-visible {
 
 @media (max-width: 600px) {
   .site-footer {
-    width: min(100% - 36px, 1120px);
+    --footer-inline-padding: 18px;
+    padding-inline: var(--footer-inline-padding);
+  }
+
+  .payment-setup .card-heading::after,
+  .debt-summary::after,
+  .balance-breakdown::after {
+    right: calc(50% - 50vw + 18px);
+    left: calc(50% - 50vw + 18px);
   }
 
   .main-content {
@@ -538,13 +870,36 @@ a:focus-visible {
   }
 
   .form-card {
-    padding: 31px 23px 24px;
+    padding: 26px 22px 22px;
     border-radius: 14px;
   }
 
   .alternative-fields {
+    gap: 12px;
+  }
+
+  .form-card .card-heading {
+    margin-bottom: 20px;
+  }
+
+  .form-card .verification-form {
+    gap: 22px;
+  }
+
+  .form-card .field-group {
+    padding-top: 20px;
+  }
+
+  .recurring-fields {
     grid-template-columns: 1fr;
-    gap: 15px;
+  }
+
+  .payment-main {
+    padding: 20px 18px 28px;
+  }
+
+  .payment-setup .card-heading {
+    padding-bottom: 18px;
   }
 
   .field-group-heading {
@@ -559,11 +914,34 @@ a:focus-visible {
   }
 }
 
+@media (max-width: 420px) {
+  .alternative-fields {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+
 @media (max-width: 960px) {
   .verification-layout {
     width: min(100%, 560px);
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
+  }
+
+  .verification-layout.payment-flow-layout {
+    width: 100%;
+  }
+
+  .payment-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .payment-fields h3,
+  .payment-type-options,
+  .payment-amount-field,
+  .recurring-fields,
+  .minimum-payment-contact {
+    grid-column: 1;
   }
 
   .customer-info {
@@ -681,7 +1059,11 @@ a:focus-visible {
 
 @media (max-height: 800px) {
   .form-card {
-    padding: 12px 30px 8px;
+    padding: 22px 24px 20px;
+  }
+
+  .form-card .card-heading {
+    margin-bottom: 22px;
   }
 
   .card-heading {

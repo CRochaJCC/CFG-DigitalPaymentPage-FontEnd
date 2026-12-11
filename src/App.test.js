@@ -1,5 +1,5 @@
-import { createApp } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { createApp, nextTick } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
 
 describe('application shell', () => {
@@ -9,6 +9,7 @@ describe('application shell', () => {
   afterEach(() => {
     app?.unmount()
     container?.remove()
+    vi.unstubAllGlobals()
   })
 
   it('renders the welcome information before the verification form and the accessible banner', () => {
@@ -36,5 +37,50 @@ describe('application shell', () => {
     expect(welcome.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(banner.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('shows the payment setup after verification using the development sample account', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({ token: 'verification-token', expires_in: 1800 }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    container = document.createElement('div')
+    document.body.append(container)
+    app = createApp(App)
+    app.mount(container)
+
+    for (const [selector, value] of [
+      ['#account-number', '123456'],
+      ['#postal-code', 'A1A1A1'],
+    ]) {
+      const input = container.querySelector(selector)
+      input.value = value
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await nextTick()
+    }
+
+    container.querySelector('form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    )
+
+    for (let index = 0; index < 6; index += 1) {
+      await Promise.resolve()
+    }
+    await nextTick()
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/auth/verify-account',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(container.querySelector('#payment-title').textContent).toContain(
+      'Welcome, Alex M. Customer',
+    )
+    expect(container.querySelector('.demo-notice')).not.toBeNull()
+    expect(container.querySelector('.verification-layout').classList.contains(
+      'payment-flow-layout',
+    )).toBe(true)
+    expect(container.querySelector('.customer-info')).toBeNull()
   })
 })

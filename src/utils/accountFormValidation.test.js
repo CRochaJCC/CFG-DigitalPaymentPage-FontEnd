@@ -32,14 +32,24 @@ describe('validateAccountForm', () => {
     expect(errors).toEqual({})
   })
 
-  it('rejects postal codes containing non-digits', () => {
+  it('accepts alphanumeric postal codes', () => {
     const errors = validateAccountForm({
       accountNumber: '12345',
-      postalCode: '12A45',
+      postalCode: 'A1A1A1',
       dateOfBirth: '',
     })
 
-    expect(errors.postalCode).toBe('Postal Code can contain digits only.')
+    expect(errors).toEqual({})
+  })
+
+  it('rejects postal codes containing non-alphanumeric characters', () => {
+    const errors = validateAccountForm({
+      accountNumber: '12345',
+      postalCode: '12-A45',
+      dateOfBirth: '',
+    })
+
+    expect(errors.postalCode).toBe('Postal Code can contain letters and numbers only.')
   })
 
   it('requires at least one alternative detail', () => {

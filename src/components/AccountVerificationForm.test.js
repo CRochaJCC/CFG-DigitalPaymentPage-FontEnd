@@ -5,19 +5,29 @@ import AccountVerificationForm from './AccountVerificationForm.vue'
 describe('AccountVerificationForm', () => {
   let app
   let container
+  let onVerified
 
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 11, 2, 12))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ token: 'test-token', expires_in: 1800 }),
+      }),
+    )
+    onVerified = vi.fn()
     container = document.createElement('div')
     document.body.append(container)
-    app = createApp(AccountVerificationForm)
+    app = createApp(AccountVerificationForm, { onVerified })
     app.mount(container)
   })
 
   afterEach(() => {
     app.unmount()
     container.remove()
+    vi.unstubAllGlobals()
     vi.useRealTimers()
   })
 
@@ -32,6 +42,10 @@ describe('AccountVerificationForm', () => {
     container.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     )
+    await Promise.resolve()
+    await Promise.resolve()
+    await nextTick()
+    await Promise.resolve()
     await nextTick()
   }
 
@@ -58,7 +72,7 @@ describe('AccountVerificationForm', () => {
     )
     expect(container.querySelector('#account-number').getAttribute('maxlength')).toBe('30')
     expect(container.querySelector('#account-number').required).toBe(true)
-    expect(container.querySelector('#postal-code').getAttribute('inputmode')).toBe('numeric')
+    expect(container.querySelector('#postal-code').getAttribute('inputmode')).toBe('text')
     expect(container.querySelector('#date-of-birth').getAttribute('aria-haspopup')).toBe('dialog')
     expect(container.querySelector('button[type="submit"]').textContent).toContain('Validate')
   })
@@ -85,30 +99,73 @@ describe('AccountVerificationForm', () => {
 
     await submitForm()
 
-    expect(container.querySelector('[role="status"]').textContent).toContain(
-      'passed form validation',
-    )
+    expect(container.querySelector('[role="status"]').textContent).toContain('verified')
   })
 
-  it('passes local validation with a postal code and no date of birth', async () => {
+  it('sends the entered identity details and emits the returned token', async () => {
     await enterValue('#account-number', '123456')
     await enterValue('#postal-code', '00123')
+    await selectBirthDate(2000, 'February', 29)
     await submitForm()
 
-    expect(container.querySelector('[role="status"]').textContent).toContain(
-      'passed form validation',
-    )
+    expect(fetch).toHaveBeenCalledWith('/api/v1/auth/verify-account', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        account_number: '123456',
+        postal_code: '00123',
+        date_of_birth: '2000-02-29',
+      }),
+    })
+    expect(onVerified).toHaveBeenCalledWith('test-token')
+    expect(container.querySelector('[role="status"]').textContent).toContain('verified')
   })
 
-  it('passes local validation with a date of birth and no postal code', async () => {
+  it('sends a null postal code when only date of birth is provided', async () => {
     await enterValue('#account-number', '123456')
     await selectBirthDate(2000, 'February', 29)
     expect(container.querySelector('#date-of-birth').textContent).toContain('02/29/2000')
     await submitForm()
 
-    expect(container.querySelector('[role="status"]').textContent).toContain(
-      'passed form validation',
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      account_number: '123456',
+      postal_code: null,
+      date_of_birth: '2000-02-29',
+    })
+    expect(container.querySelector('[role="status"]').textContent).toContain('verified')
+  })
+
+  it('displays the API error when account verification fails', async () => {
+    fetch.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: vi.fn().mockResolvedValue({ message: 'Account verification failed.' }),
+    })
+
+    await enterValue('#account-number', '123456')
+    await enterValue('#postal-code', '00123')
+    await submitForm()
+
+    expect(container.querySelector('#verification-error').textContent).toContain(
+      'Account verification failed.',
     )
+    expect(onVerified).not.toHaveBeenCalled()
+  })
+
+  it('displays the customer-service message when the API returns too many attempts', async () => {
+    fetch.mockResolvedValueOnce({ ok: false, status: 429 })
+
+    await enterValue('#account-number', '123456')
+    await enterValue('#postal-code', '00123')
+    await submitForm()
+
+    expect(container.querySelector('#verification-error').textContent).toContain(
+      'You have exceeded the maximum number of attempts. Please contact customer service.',
+    )
+    expect(onVerified).not.toHaveBeenCalled()
   })
 
   it('only shows eligible years and allows the exact adult cutoff date', async () => {
@@ -126,9 +183,7 @@ describe('AccountVerificationForm', () => {
     await enterValue('#account-number', '123456')
     await submitForm()
 
-    expect(container.querySelector('[role="status"]').textContent).toContain(
-      'passed form validation',
-    )
+    expect(container.querySelector('[role="status"]').textContent).toContain('verified')
   })
 
   it('disables days after the adult cutoff in the cutoff month', async () => {
@@ -160,13 +215,13 @@ describe('AccountVerificationForm', () => {
     expect(availableYears).not.toContain(2010)
   })
 
-  it('shows an error for a postal code with non-digit characters', async () => {
+  it('shows an error for a postal code with special characters', async () => {
     await enterValue('#account-number', '123456')
-    await enterValue('#postal-code', '12A45')
+    await enterValue('#postal-code', '12-A45')
     await submitForm()
 
     expect(container.querySelector('#postal-code-error').textContent).toBe(
-      'Postal Code can contain digits only.',
+      'Postal Code can contain letters and numbers only.',
     )
     expect(container.querySelector('[role="status"]')).toBeNull()
   })

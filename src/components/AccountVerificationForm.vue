@@ -2,6 +2,9 @@
 import { computed, reactive, ref } from 'vue'
 import { validateAccountForm } from '../utils/accountFormValidation'
 import { getAdultEligibilityCutoff, getEligibleBirthYears } from '../utils/dateOfBirth'
+import { verifyAccount } from '../services/accountVerificationApi'
+
+const emit = defineEmits(['verified'])
 
 const form = reactive({
   accountNumber: '',
@@ -11,8 +14,10 @@ const form = reactive({
 
 const submitted = ref(false)
 const errors = computed(() => (submitted.value ? validateAccountForm(form) : {}))
-const isValid = computed(() => submitted.value && Object.keys(errors.value).length === 0)
 const currentDate = ref(new Date())
+const apiError = ref('')
+const verificationToken = ref('')
+const isSubmitting = ref(false)
 const datePickerOpen = ref(false)
 const datePickerStep = ref('year')
 const eligibilityCutoff = computed(() => getAdultEligibilityCutoff(currentDate.value))
@@ -34,9 +39,44 @@ const calendarDays = computed(() => {
   ]
 })
 
-function validate() {
+function clearVerificationState() {
+  apiError.value = ''
+  verificationToken.value = ''
+}
+
+function handleInput() {
+  submitted.value = false
+  clearVerificationState()
+}
+
+async function validate() {
+  if (isSubmitting.value) {
+    return
+  }
+
   currentDate.value = new Date()
   submitted.value = true
+  clearVerificationState()
+
+  if (Object.keys(errors.value).length > 0) {
+    return
+  }
+
+  isSubmitting.value = true
+
+  try {
+    const token = await verifyAccount(form)
+    verificationToken.value = token
+    emit('verified', token)
+  } catch (error) {
+    if (!(error instanceof Error)) {
+      throw error
+    }
+
+    apiError.value = error.message
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 function openDatePicker() {
@@ -72,6 +112,7 @@ function selectMonth(month) {
 function selectDay(day) {
   form.dateOfBirth = `${selectedYear.value}-${String(selectedMonth.value + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
   submitted.value = false
+  clearVerificationState()
   datePickerOpen.value = false
 }
 
@@ -106,7 +147,12 @@ function formatDate(value) {
       <p>Enter your account number and one of the details below to continue.</p>
     </div>
 
-    <form class="verification-form" novalidate @submit.prevent="validate">
+    <form
+      class="verification-form"
+      novalidate
+      :aria-busy="isSubmitting"
+      @submit.prevent="validate"
+    >
       <div class="field">
         <label for="account-number">
           Account Number
@@ -121,7 +167,7 @@ function formatDate(value) {
           autocomplete="off"
           maxlength="30"
           required
-          @input="submitted = false"
+          @input="handleInput"
           :aria-invalid="Boolean(errors.accountNumber)"
           :aria-describedby="errors.accountNumber ? 'account-number-error' : 'account-number-help'"
           placeholder="Enter your account number"
@@ -146,9 +192,9 @@ function formatDate(value) {
               v-model="form.postalCode"
               name="postalCode"
               type="text"
-              inputmode="numeric"
+              inputmode="text"
               autocomplete="postal-code"
-              @input="submitted = false"
+              @input="handleInput"
               :aria-invalid="Boolean(errors.postalCode || errors.identityDetails)"
               :aria-describedby="
                 errors.postalCode
@@ -162,7 +208,7 @@ function formatDate(value) {
             <p v-if="errors.postalCode" id="postal-code-error" class="field-error" role="alert">
               {{ errors.postalCode }}
             </p>
-            <p v-else id="postal-code-help" class="field-help">Numbers only</p>
+            <p v-else id="postal-code-help" class="field-help">Letters and numbers only</p>
           </div>
 
           <div class="field">
@@ -291,15 +337,18 @@ function formatDate(value) {
         </p>
       </div>
 
-      <button class="validate-button" type="submit">
-        Validate
+      <button class="validate-button" type="submit" :disabled="isSubmitting">
+        {{ isSubmitting ? 'Verifying...' : 'Validate' }}
         <svg viewBox="0 0 20 20" aria-hidden="true">
           <path d="M4 10h11m-5-5 5 5-5 5" />
         </svg>
       </button>
 
-      <p v-if="isValid" class="form-status success-status" role="status">
-        Your information passed form validation. It has not been verified against an account.
+      <p v-if="apiError" id="verification-error" class="form-status error-status" role="alert">
+        {{ apiError }}
+      </p>
+      <p v-else-if="verificationToken" class="form-status success-status" role="status">
+        Your account has been verified.
       </p>
     </form>
 

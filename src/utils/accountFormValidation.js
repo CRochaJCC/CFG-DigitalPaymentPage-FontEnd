@@ -14,8 +14,8 @@ export function validateAccountForm(
     errors.accountNumber = 'Account Number must be 30 characters or fewer.'
   }
 
-  if (hasPostalCode && !/^\d+$/.test(postalCode)) {
-    errors.postalCode = 'Postal Code can contain digits only.'
+  if (hasPostalCode && !/^[a-zA-Z0-9]+$/.test(postalCode)) {
+    errors.postalCode = 'Postal Code can contain letters and numbers only.'
   }
 
   if (hasDateOfBirth && !isValidCalendarDate(dateOfBirth)) {

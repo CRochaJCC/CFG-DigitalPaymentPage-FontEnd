@@ -6,9 +6,17 @@
       aria-label="Canaccede Financial Group. We are here to help."
     ></div>
 
-    <main class="main-content">
-      <div class="verification-layout">
-        <section class="customer-info" lang="en" aria-labelledby="welcome-title">
+    <main class="main-content" :class="{ 'payment-main': verificationToken }">
+      <div
+        class="verification-layout"
+        :class="{ 'payment-flow-layout': verificationToken }"
+      >
+        <section
+          v-if="!verificationToken"
+          class="customer-info"
+          lang="en"
+          aria-labelledby="welcome-title"
+        >
           <h1 id="welcome-title">Welcome to the payment portal</h1>
           <p>
             Here you can make secure online payments through the ZoomRails platform. To continue, we
@@ -16,7 +24,34 @@
             Experience line.
           </p>
         </section>
-        <AccountVerificationForm />
+        <AccountVerificationForm
+          v-if="!verificationToken"
+          @verified="handleVerified"
+        />
+        <section
+          v-else-if="isLoadingAccountDetails"
+          class="account-details-message payment-flow-message"
+          role="status"
+          aria-live="polite"
+        >
+          <h2>Loading your account details...</h2>
+        </section>
+        <section
+          v-else-if="accountDetailsError"
+          class="account-details-message payment-flow-message"
+          aria-labelledby="account-details-error-title"
+        >
+          <h2 id="account-details-error-title">Unable to load account details</h2>
+          <p role="alert">{{ accountDetailsError }}</p>
+          <button class="validate-button" type="button" @click="loadAccountDetails">
+            Try again
+          </button>
+        </section>
+        <PaymentSetup
+          v-else-if="accountDetails"
+          :account="accountDetails"
+          :is-mock="isMockAccount"
+        />
       </div>
     </main>
 
@@ -42,5 +77,42 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import AccountVerificationForm from './components/AccountVerificationForm.vue'
+import PaymentSetup from './components/PaymentSetup.vue'
+import { fetchAccountDetails } from './services/accountDetailsApi'
+
+const verificationToken = ref('')
+const accountDetails = ref(null)
+const accountDetailsError = ref('')
+const isLoadingAccountDetails = ref(false)
+const isMockAccount = ref(false)
+
+async function loadAccountDetails() {
+  if (!verificationToken.value) {
+    return
+  }
+
+  accountDetailsError.value = ''
+  isLoadingAccountDetails.value = true
+
+  try {
+    const result = await fetchAccountDetails(verificationToken.value)
+    accountDetails.value = result.account
+    isMockAccount.value = result.isMock
+  } catch (error) {
+    if (!(error instanceof Error)) {
+      throw error
+    }
+
+    accountDetailsError.value = error.message
+  } finally {
+    isLoadingAccountDetails.value = false
+  }
+}
+
+async function handleVerified(token) {
+  verificationToken.value = token
+  await loadAccountDetails()
+}
 </script>
