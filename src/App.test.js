@@ -39,11 +39,31 @@ describe('application shell', () => {
     expect(container.querySelector('img')).toBeNull()
   })
 
-  it('shows the payment setup after verification using the development sample account', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: vi.fn().mockResolvedValue({ token: 'verification-token', expires_in: 1800 }),
-    })
+  it('shows payment setup after verification and retrieving account details', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ token: 'verification-token', expires_in: 1800 }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          pri_first: 'Alex',
+          pri_middle: 'M.',
+          pri_last: 'Customer',
+          data_bal_total: '1287.65',
+          data_bal_principal: '950.00',
+          data_bal_interest: '120.45',
+          data_bal_court: '40.00',
+          data_bal_attorney: '75.00',
+          data_bal_nsf: '25.00',
+          data_bal_fees: '50.00',
+          data_bal_other: '27.20',
+          pri_email: null,
+          pri_hphone: '4038316336',
+        }),
+      })
     vi.stubGlobal('fetch', fetchMock)
 
     container = document.createElement('div')
@@ -74,10 +94,19 @@ describe('application shell', () => {
       '/api/v1/auth/verify-account',
       expect.objectContaining({ method: 'POST' }),
     )
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/account/details',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer verification-token',
+        }),
+      }),
+    )
     expect(container.querySelector('#payment-title').textContent).toContain(
       'Welcome, Alex M. Customer',
     )
-    expect(container.querySelector('.demo-notice')).not.toBeNull()
+    expect(container.querySelector('.demo-notice')).toBeNull()
     expect(container.querySelector('.verification-layout').classList.contains(
       'payment-flow-layout',
     )).toBe(true)

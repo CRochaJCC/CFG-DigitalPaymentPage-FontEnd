@@ -50,6 +50,7 @@
         <PaymentSetup
           v-else-if="accountDetails"
           :account="accountDetails"
+          :verification-token="verificationToken"
           :is-mock="isMockAccount"
         />
       </div>

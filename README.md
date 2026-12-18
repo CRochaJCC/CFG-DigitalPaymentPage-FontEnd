@@ -33,13 +33,18 @@ When the API blocks further attempts with HTTP 429, the form displays a
 customer-service message in Spanish.
 
 The account screen shows the customer's name, total balance, and an expandable
-balance breakdown. It supports one-time or
-recurring payments (biweekly or monthly), enforces the selected minimums and
-balance limit, and lets customers choose an available day in the current month
-for their first recurring payment, within the existing 30-day limit. The Continue
-button validates and emits the selected plan, but payment processing is not
-connected until its endpoint is defined. Additional account status and payment
-history fields are not displayed.
+balance breakdown. It supports one-time or recurring payments and enforces the
+minimum and current-balance limits. One-time payments use today's date without
+displaying a date field. Recurring payments show a date selector preselected to
+today; the debtor can choose a later day within the current month and 30-day
+limit. The recurrence interval is configured in Zūm Rails.
+
+Continue sends the payment selection and in-memory verification JWT to
+`POST /api/v1/account/payment-checkout`, loads the environment-approved Zūm
+Rails SDK URL returned by the API, and completes the attempt with the SDK's
+`userId` through `POST /api/v1/account/payment-checkout/complete`. Today's
+one-time payment is initiated immediately; future one-time dates, if submitted
+to the API, use Zūm Rails' scheduled-start-date field. No token is persisted.
 
 ## Validation and tests
 

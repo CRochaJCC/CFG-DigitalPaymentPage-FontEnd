@@ -83,7 +83,7 @@ As a customer, I want to read an introduction to the payment portal beside the v
 
 1. **Given** the customer opens the page on a desktop, **When** the payment portal is displayed, **Then** the welcome title and information appear to the left of the verification form.
 2. **Given** the customer opens the page on a narrow viewport, **When** the payment portal is displayed, **Then** the welcome information appears before the form without horizontal scrolling.
-3. **Given** the customer reads the welcome information, **When** the text is displayed, **Then** it explains secure ZoomRails payments, identity authentication, and how to get customer assistance in English.
+3. **Given** the customer reads the welcome information, **When** the text is displayed, **Then** it explains secure ZumRails payments, identity authentication, and how to get customer assistance in English.
 
 ### User Story 6 - View the complete page without scrolling (Priority: P2)
 
@@ -136,7 +136,7 @@ As a customer using a desktop or laptop, I want the banner, welcome information,
 - **Date of Birth**: Optional customer-selected calendar date on or before the date 18 calendar years before today; required when Postal Code is empty.
 - **Adult eligibility cutoff**: The current date minus 18 calendar years, calculated at runtime. The cutoff date is included; later dates are not eligible.
 - **Organization banner**: The supplied Canaccede Financial Group image displayed above the form as a CSS background with an accessible name.
-- **Customer payment information**: An English welcome title and explanatory text about ZoomRails payments, identity authentication, and customer assistance.
+- **Customer payment information**: An English welcome title and explanatory text about ZumRails payments, identity authentication, and customer assistance.
 - **Form Validation Result**: Local outcome indicating that all required fields and supplied values satisfy the form rules. It does not represent verification of an account or identity.
 
 ## Assumptions

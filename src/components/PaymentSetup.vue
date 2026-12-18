@@ -1,9 +1,18 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import {
+  completePaymentCheckout,
+  createPaymentCheckout,
+  loadZumRailsSdk,
+} from '../services/paymentCheckoutApi'
 
 const props = defineProps({
   account: {
     type: Object,
+    required: true,
+  },
+  verificationToken: {
+    type: String,
     required: true,
   },
   isMock: {
@@ -15,15 +24,20 @@ const props = defineProps({
 const emit = defineEmits(['continue'])
 
 const paymentType = ref('one-time')
-const frequency = ref('biweekly')
 const amount = ref('')
-const startDate = ref('')
 const showBalanceDetails = ref(false)
 const submitted = ref(false)
 const continueMessage = ref('')
-const currentDate = ref(new Date())
+const checkoutError = ref('')
+const checkoutStatus = ref('idle')
+const checkoutExpiresAt = ref(null)
+const secondsUntilExpiry = ref(0)
+const currentDate = ref(getTorontoTodayAsLocalDate())
+const startDate = ref(formatDateInput(currentDate.value))
 const datePickerOpen = ref(false)
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+let checkoutFlowId = 0
+let expiryTimer = null
 
 const customerName = computed(() =>
   [props.account.pri_first, props.account.pri_middle, props.account.pri_last]
@@ -31,8 +45,47 @@ const customerName = computed(() =>
     .map((part) => part.trim())
     .join(' '),
 )
+const isCheckoutBusy = computed(() =>
+  ['requesting', 'loading-sdk', 'ready', 'completing'].includes(checkoutStatus.value),
+)
+const isCheckoutLocked = computed(
+  () => isCheckoutBusy.value || checkoutStatus.value === 'success',
+)
+const continueButtonLabel = computed(() => {
+  if (checkoutStatus.value === 'requesting') {
+    return 'Preparing secure checkout…'
+  }
+
+  if (checkoutStatus.value === 'loading-sdk') {
+    return 'Loading secure checkout…'
+  }
+
+  if (checkoutStatus.value === 'completing') {
+    return 'Confirming payment…'
+  }
+
+  if (checkoutStatus.value === 'ready') {
+    return 'Secure checkout open'
+  }
+
+  if (checkoutStatus.value === 'success') {
+    return 'Payment submitted'
+  }
+
+  return 'Continue'
+})
+
 const balance = computed(() => props.account.data_bal_total)
 const minimumAmount = computed(() => (balance.value < 1000 ? 25 : 50))
+const balanceDetails = [
+  { field: 'data_bal_principal', label: 'Principal' },
+  { field: 'data_bal_interest', label: 'Interest' },
+  { field: 'data_bal_court', label: 'Court costs' },
+  { field: 'data_bal_attorney', label: 'Attorney fees' },
+  { field: 'data_bal_nsf', label: 'Insufficient funds charges' },
+  { field: 'data_bal_fees', label: 'General fees' },
+  { field: 'data_bal_other', label: 'Other charges' },
+]
 const today = computed(() => formatDateInput(currentDate.value))
 const lastAvailableDate = computed(() => {
   const lastDayOfMonth = new Date(
@@ -67,15 +120,6 @@ const calendarDays = computed(() => {
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
   ]
 })
-const balanceDetails = [
-  { field: 'data_bal_principal', label: 'Principal' },
-  { field: 'data_bal_interest', label: 'Interest' },
-  { field: 'data_bal_court', label: 'Court costs' },
-  { field: 'data_bal_attorney', label: 'Attorney fees' },
-  { field: 'data_bal_nsf', label: 'Insufficient funds charges' },
-  { field: 'data_bal_fees', label: 'General fees' },
-  { field: 'data_bal_other', label: 'Other charges' },
-]
 const errors = computed(() => {
   if (!submitted.value) {
     return {}
@@ -113,6 +157,18 @@ function formatDateInput(date) {
   return `${year}-${month}-${day}`
 }
 
+function getTorontoTodayAsLocalDate() {
+  const dateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const part = (type) => dateParts.find((datePart) => datePart.type === type)?.value
+
+  return new Date(Number(part('year')), Number(part('month')) - 1, Number(part('day')))
+}
+
 function formatMoney(value) {
   return `$${Number(value).toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -123,10 +179,17 @@ function formatMoney(value) {
 function resetFeedback() {
   submitted.value = false
   continueMessage.value = ''
+
+  if (!isCheckoutBusy.value && checkoutStatus.value !== 'success') {
+    checkoutError.value = ''
+    if (checkoutStatus.value === 'error' || checkoutStatus.value === 'closed') {
+      checkoutStatus.value = 'idle'
+    }
+  }
 }
 
 function refreshDateLimits() {
-  currentDate.value = new Date()
+  currentDate.value = getTorontoTodayAsLocalDate()
 }
 
 function handlePaymentTypeChange() {
@@ -172,29 +235,172 @@ function formatSelectedDay(value) {
   return value ? `Day ${Number(value.split('-')[2])}` : 'Select a day'
 }
 
-function continueToPayment() {
-  refreshDateLimits()
-  submitted.value = true
-  continueMessage.value = ''
+function clearExpiryTimer() {
+  if (expiryTimer !== null) {
+    window.clearInterval(expiryTimer)
+    expiryTimer = null
+  }
+}
 
-  if (Object.keys(errors.value).length > 0) {
+function finishCheckout(flowId, state, message) {
+  if (flowId !== checkoutFlowId) {
     return
   }
 
+  clearExpiryTimer()
+  checkoutFlowId += 1
+  checkoutStatus.value = state
+  checkoutError.value = state === 'error' ? message : ''
+  continueMessage.value = state === 'success' || state === 'closed' ? message : ''
+}
+
+function updateExpiryCountdown(flowId) {
+  if (flowId !== checkoutFlowId || checkoutExpiresAt.value === null) {
+    return
+  }
+
+  secondsUntilExpiry.value = Math.max(
+    0,
+    Math.ceil((checkoutExpiresAt.value - Date.now()) / 1000),
+  )
+
+  if (secondsUntilExpiry.value === 0) {
+    finishCheckout(
+      flowId,
+      'error',
+      'Your secure checkout session expired. Select Continue to request a new one.',
+    )
+  }
+}
+
+function checkoutFailureMessage(error) {
+  if (
+    error instanceof Error &&
+    (error.message.includes('amount') ||
+      error.message.includes('payment date') ||
+      error.message.includes('payment_date') ||
+      error.message.includes('expired') ||
+      error.message.includes('Unable to reach'))
+  ) {
+    return error.message
+  }
+
+  return 'Your payment could not be completed. Please contact 1-888-316-2369 for assistance.'
+}
+
+async function handleSdkSuccess(flowId, paymentAttemptId, data) {
+  if (flowId !== checkoutFlowId || checkoutStatus.value !== 'ready') {
+    return
+  }
+
+  if (typeof data?.userId !== 'string' || data.userId.trim() === '') {
+    finishCheckout(
+      flowId,
+      'error',
+      'Secure checkout did not return a user identifier. Please try again or contact 1-888-316-2369.',
+    )
+    return
+  }
+
+  checkoutStatus.value = 'completing'
+  try {
+    await completePaymentCheckout(
+      props.verificationToken,
+      paymentAttemptId,
+      data.userId,
+    )
+
+    finishCheckout(
+      flowId,
+      'success',
+      'Your payment was submitted successfully. Please allow time for your payment to be processed.',
+    )
+  } catch (error) {
+    finishCheckout(flowId, 'error', checkoutFailureMessage(error))
+  }
+}
+
+async function continueToPayment() {
+  refreshDateLimits()
+  datePickerOpen.value = false
+  submitted.value = true
+  continueMessage.value = ''
+  checkoutError.value = ''
+
+  if (isCheckoutLocked.value || Object.keys(errors.value).length > 0) {
+    return
+  }
+
+  if (typeof props.verificationToken !== 'string' || props.verificationToken.trim() === '') {
+    checkoutStatus.value = 'error'
+    checkoutError.value = 'Your verification session has expired. Please verify your account again.'
+    return
+  }
+
+  const paymentDate = paymentType.value === 'recurring' ? startDate.value : today.value
+  const isRecurring = paymentType.value === 'recurring'
   const selection = {
     type: paymentType.value,
     amount: Number(amount.value),
+    paymentDate,
   }
 
-  if (paymentType.value === 'recurring') {
-    selection.frequency = frequency.value
+  if (isRecurring) {
     selection.startDate = startDate.value
   }
 
   emit('continue', selection)
-  continueMessage.value =
-    'Your payment selection is ready. Payment processing will be connected in a later step.'
+  const flowId = ++checkoutFlowId
+  checkoutStatus.value = 'requesting'
+
+  try {
+    const checkout = await createPaymentCheckout(
+      props.verificationToken,
+      amount.value,
+      paymentDate,
+      isRecurring,
+    )
+
+    if (flowId !== checkoutFlowId) {
+      return
+    }
+
+    checkoutExpiresAt.value = Date.parse(checkout.expires_at)
+    checkoutStatus.value = 'loading-sdk'
+    updateExpiryCountdown(flowId)
+    expiryTimer = window.setInterval(() => updateExpiryCountdown(flowId), 1000)
+
+    const sdk = await loadZumRailsSdk(checkout.sdk_url)
+    if (flowId !== checkoutFlowId) {
+      return
+    }
+
+    sdk.init({
+      token: checkout.connect_token,
+      onLoad: () => {
+        if (flowId === checkoutFlowId && checkoutStatus.value === 'loading-sdk') {
+          checkoutStatus.value = 'ready'
+        }
+      },
+      onSuccess: (data) => handleSdkSuccess(flowId, checkout.payment_attempt_id, data),
+      onError: () =>
+        finishCheckout(
+          flowId,
+          'error',
+          'Secure checkout could not be completed. Please try again or contact 1-888-316-2369.',
+        ),
+      onButtonClose: () =>
+        finishCheckout(flowId, 'closed', 'Secure checkout was closed before completion.'),
+    })
+  } catch (error) {
+    finishCheckout(flowId, 'error', checkoutFailureMessage(error))
+  }
 }
+
+onBeforeUnmount(() => {
+  checkoutFlowId += 1
+  clearExpiryTimer()
+})
 </script>
 
 <template>
@@ -219,6 +425,7 @@ function continueToPayment() {
         <strong class="summary-amount">{{ formatMoney(balance) }}</strong>
       </div>
       <button
+        :disabled="isCheckoutLocked"
         class="info-button"
         type="button"
         aria-controls="balance-details"
@@ -251,6 +458,7 @@ function continueToPayment() {
           <label class="payment-type-option">
             <input
               v-model="paymentType"
+              :disabled="isCheckoutLocked"
               type="radio"
               name="payment-type"
               value="one-time"
@@ -261,6 +469,7 @@ function continueToPayment() {
           <label class="payment-type-option">
             <input
               v-model="paymentType"
+              :disabled="isCheckoutLocked"
               type="radio"
               name="payment-type"
               value="recurring"
@@ -272,11 +481,9 @@ function continueToPayment() {
 
         <div v-if="paymentType === 'recurring'" class="recurring-fields">
           <div class="field">
-            <label for="payment-frequency">Frequency</label>
-            <select id="payment-frequency" v-model="frequency" @change="resetFeedback">
-              <option value="biweekly">Every two weeks</option>
-              <option value="monthly">Monthly</option>
-            </select>
+            <p class="field-help">
+              The recurring payment interval is managed by Zūm Rails.
+            </p>
           </div>
           <div class="field">
             <label for="payment-start-date">First payment date</label>
@@ -290,6 +497,7 @@ function continueToPayment() {
                 :aria-expanded="datePickerOpen"
                 :aria-invalid="Boolean(errors.startDate)"
                 aria-describedby="payment-date-help"
+                :disabled="isCheckoutLocked"
                 @click="openDatePicker"
               >
                 <span>{{ formatSelectedDay(startDate) }}</span>
@@ -309,6 +517,7 @@ function continueToPayment() {
                   <button
                     class="date-picker-close"
                     type="button"
+                    :disabled="isCheckoutLocked"
                     aria-label="Close date picker"
                     @click="datePickerOpen = false"
                   >
@@ -325,7 +534,7 @@ function continueToPayment() {
                       type="button"
                       :aria-label="`Choose ${calendarMonth} ${day}, ${currentDate.getFullYear()}`"
                       :aria-pressed="isSelectedDay(day)"
-                      :disabled="isUnavailableDate(day)"
+                      :disabled="isCheckoutLocked || isUnavailableDate(day)"
                       @click="selectStartDate(day)"
                     >
                       {{ day }}
@@ -350,6 +559,7 @@ function continueToPayment() {
             <input
               id="payment-amount"
               v-model="amount"
+              :disabled="isCheckoutLocked"
               type="number"
               inputmode="decimal"
               :min="minimumAmount"
@@ -373,11 +583,18 @@ function continueToPayment() {
         </p>
       </section>
 
-      <button class="validate-button" type="submit">Continue</button>
+      <button class="validate-button" type="submit" :disabled="isCheckoutLocked">
+        {{ continueButtonLabel }}
+      </button>
 
-      <p v-if="continueMessage" class="form-status success-status" role="status">
+      <p v-if="continueMessage" class="form-status" role="status">
         {{ continueMessage }}
       </p>
+      <p v-if="checkoutStatus === 'ready'" class="field-help" role="status">
+        Complete the steps in the secure Zūm Rails window. This session expires in
+        {{ Math.ceil(secondsUntilExpiry / 60) }} minute(s).
+      </p>
+      <p v-if="checkoutError" class="field-error" role="alert">{{ checkoutError }}</p>
     </form>
   </section>
 </template>

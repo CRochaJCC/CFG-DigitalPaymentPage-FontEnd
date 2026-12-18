@@ -1,22 +1,4 @@
-const mockAccountDetails = {
-  data_id: 'DEMO-001',
-  pri_first: 'Alex',
-  pri_middle: 'M.',
-  pri_last: 'Customer',
-  company_name: 'Sample Company',
-  data_bal_total: 1287.65,
-  data_bal_principal: 950,
-  data_bal_interest: 120.45,
-  data_bal_court: 40,
-  data_bal_attorney: 75,
-  data_bal_nsf: 25,
-  data_bal_fees: 50,
-  data_bal_other: 27.2,
-  Total_Payment: 250,
-  Interest_Stopped: 0,
-  StatuteStatus: 'Active',
-  Extinguished_Status: 'No',
-}
+const ACCOUNT_DETAILS_ENDPOINT = '/api/v1/account/details'
 
 const balanceFields = [
   'data_bal_total',
@@ -27,22 +9,31 @@ const balanceFields = [
   'data_bal_nsf',
   'data_bal_fees',
   'data_bal_other',
-  'Total_Payment',
 ]
 
 function normalizeAccountDetails(payload) {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+  if (Array.isArray(payload) && payload.length === 0) {
+    throw new Error('The account details response did not include an account record.')
+  }
+
+  if (Array.isArray(payload) && payload.length > 1) {
+    throw new Error('The account details response contains more than one account record.')
+  }
+
+  const record = Array.isArray(payload) ? payload[0] : payload
+
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
     throw new Error('The account details service returned an invalid response.')
   }
 
-  if (typeof payload.pri_first !== 'string' || typeof payload.pri_last !== 'string') {
+  if (typeof record.pri_first !== 'string' || typeof record.pri_last !== 'string') {
     throw new Error('The account details response is missing the customer name.')
   }
 
   const balances = {}
 
   for (const field of balanceFields) {
-    const value = payload[field]
+    const value = record[field]
     const amount =
       typeof value === 'number'
         ? value
@@ -57,7 +48,15 @@ function normalizeAccountDetails(payload) {
     balances[field] = amount
   }
 
-  return { ...payload, ...balances }
+  const email = record.pri_email ?? record.email
+  const phone = record.pri_hphone ?? record.pri_phone ?? record.phone ?? record.phoneNumber
+
+  return {
+    ...record,
+    ...balances,
+    email: typeof email === 'string' ? email.trim() : '',
+    phone: typeof phone === 'string' ? phone.trim() : '',
+  }
 }
 
 export async function fetchAccountDetails(token) {
@@ -65,18 +64,8 @@ export async function fetchAccountDetails(token) {
     throw new Error('A verification token is required to retrieve account details.')
   }
 
-  const endpoint = import.meta.env.VITE_ACCOUNT_DETAILS_ENDPOINT?.trim()
-
-  if (!endpoint) {
-    if (import.meta.env.DEV) {
-      return {
-        account: normalizeAccountDetails(mockAccountDetails),
-        isMock: true,
-      }
-    }
-
-    throw new Error('The account details endpoint is not configured.')
-  }
+  const endpoint =
+    import.meta.env.VITE_ACCOUNT_DETAILS_ENDPOINT?.trim() || ACCOUNT_DETAILS_ENDPOINT
 
   let response
 
@@ -85,9 +74,8 @@ export async function fetchAccountDetails(token) {
       method: 'POST',
       headers: {
         Accept: 'application/json',
-        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
       },
-      body: JSON.stringify({ token }),
     })
   } catch (error) {
     if (error instanceof TypeError) {
@@ -110,6 +98,15 @@ export async function fetchAccountDetails(token) {
   }
 
   if (!response.ok) {
+    if (
+      typeof payload?.message === 'string' &&
+      payload.message.trim() === 'Account details not found.'
+    ) {
+      throw new Error(
+        "We couldn't find account details for your account. Please verify your information or contact our Client Service Department for assistance.",
+      )
+    }
+
     throw new Error(
       typeof payload?.message === 'string'
         ? payload.message

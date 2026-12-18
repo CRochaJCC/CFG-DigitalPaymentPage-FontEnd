@@ -1,6 +1,17 @@
 import { createApp, nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  completePaymentCheckout,
+  createPaymentCheckout,
+  loadZumRailsSdk,
+} from '../services/paymentCheckoutApi'
 import PaymentSetup from './PaymentSetup.vue'
+
+vi.mock('../services/paymentCheckoutApi', () => ({
+  completePaymentCheckout: vi.fn(),
+  createPaymentCheckout: vi.fn(),
+  loadZumRailsSdk: vi.fn(),
+}))
 
 const account = {
   pri_first: 'Jordan',
@@ -21,14 +32,36 @@ describe('PaymentSetup', () => {
   let app
   let container
   let onContinue
+  let sdk
 
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 11, 10, 12))
+    vi.clearAllMocks()
+    sdk = { init: vi.fn() }
+    createPaymentCheckout.mockResolvedValue({
+      payment_attempt_id: 'c1c95226-2ea4-4d7f-9f2b-ec8b8b2f6d4e',
+      connect_token: 'sandbox-connect-token',
+      expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      amount: '50.00',
+      currency: 'CAD',
+      sdk_url: 'https://sandbox-cdn.zumrails.com/sandbox/zumsdk.js',
+    })
+    loadZumRailsSdk.mockResolvedValue(sdk)
+    completePaymentCheckout.mockResolvedValue({
+      payment_attempt_id: 'c1c95226-2ea4-4d7f-9f2b-ec8b8b2f6d4e',
+      transaction_id: 'd1c95226-2ea4-4d7f-9f2b-ec8b8b2f6d4e',
+      status: 'Scheduled',
+    })
     container = document.createElement('div')
     document.body.append(container)
     onContinue = vi.fn()
-    app = createApp(PaymentSetup, { account, isMock: true, onContinue })
+    app = createApp(PaymentSetup, {
+      account,
+      verificationToken: 'verification-token',
+      isMock: true,
+      onContinue,
+    })
     app.mount(container)
   })
 
@@ -49,6 +82,13 @@ describe('PaymentSetup', () => {
     container.querySelector('form').dispatchEvent(
       new Event('submit', { bubbles: true, cancelable: true }),
     )
+    await nextTick()
+  }
+
+  async function flushAsync() {
+    for (let index = 0; index < 6; index += 1) {
+      await Promise.resolve()
+    }
     await nextTick()
   }
 
@@ -85,15 +125,45 @@ describe('PaymentSetup', () => {
   })
 
   it('continues with a valid one-time payment amount', async () => {
+    expect(container.querySelector('#payment-start-date')).toBeNull()
     await enterValue('#payment-amount', '50')
     await submitPayment()
+    await flushAsync()
 
     expect(onContinue).toHaveBeenCalledWith({
       type: 'one-time',
       amount: 50,
+      paymentDate: '2026-12-10',
     })
+    expect(createPaymentCheckout).toHaveBeenCalledWith(
+      'verification-token',
+      50,
+      '2026-12-10',
+      false,
+    )
+    expect(loadZumRailsSdk).toHaveBeenCalledWith(
+      'https://sandbox-cdn.zumrails.com/sandbox/zumsdk.js',
+    )
+    expect(sdk.init).toHaveBeenCalledWith(
+      expect.objectContaining({ token: 'sandbox-connect-token' }),
+    )
+
+    const sdkCallbacks = sdk.init.mock.calls[0][0]
+    sdkCallbacks.onLoad()
+    await nextTick()
     expect(container.querySelector('[role="status"]').textContent).toContain(
-      'Payment processing will be connected',
+      'Complete the steps in the secure Zūm Rails window.',
+    )
+
+    await sdkCallbacks.onSuccess({ userId: 'f3f3bbdc-2348-42ab-b138-f9dc52e9ffb7' })
+    await flushAsync()
+    expect(completePaymentCheckout).toHaveBeenCalledWith(
+      'verification-token',
+      'c1c95226-2ea4-4d7f-9f2b-ec8b8b2f6d4e',
+      'f3f3bbdc-2348-42ab-b138-f9dc52e9ffb7',
+    )
+    expect(container.querySelector('[role="status"]').textContent).toContain(
+      'Your payment was submitted successfully.',
     )
   })
 
@@ -115,7 +185,7 @@ describe('PaymentSetup', () => {
     expect(onContinue).not.toHaveBeenCalled()
   })
 
-  it('shows the current month and emits the selected day as the recurring start date', async () => {
+  it('shows the current month and uses the selected day as the recurring payment date', async () => {
     container.querySelector('input[value="recurring"]').click()
     await nextTick()
 
@@ -131,24 +201,41 @@ describe('PaymentSetup', () => {
     await nextTick()
     await enterValue('#payment-amount', '50')
     await submitPayment()
+    await flushAsync()
 
     expect(onContinue).toHaveBeenCalledWith({
       type: 'recurring',
       amount: 50,
-      frequency: 'biweekly',
+      paymentDate: '2026-12-31',
       startDate: '2026-12-31',
     })
+    expect(createPaymentCheckout).toHaveBeenCalledWith(
+      'verification-token',
+      50,
+      '2026-12-31',
+      true,
+    )
   })
 
-  it('requires a date before continuing with a recurring payment', async () => {
+  it('defaults the recurring payment date to today', async () => {
     container.querySelector('input[value="recurring"]').click()
     await nextTick()
     await enterValue('#payment-amount', '50')
     await submitPayment()
+    await flushAsync()
 
-    expect(container.querySelector('[role="alert"]').textContent).toContain(
-      'Select a day for the first payment.',
+    expect(container.querySelector('#payment-start-date').textContent).toContain('Day 10')
+    expect(createPaymentCheckout).toHaveBeenCalledWith(
+      'verification-token',
+      50,
+      '2026-12-10',
+      true,
     )
-    expect(onContinue).not.toHaveBeenCalled()
+    expect(onContinue).toHaveBeenCalledWith({
+      type: 'recurring',
+      amount: 50,
+      paymentDate: '2026-12-10',
+      startDate: '2026-12-10',
+    })
   })
 })
