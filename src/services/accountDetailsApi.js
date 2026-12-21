@@ -1,39 +1,18 @@
 const ACCOUNT_DETAILS_ENDPOINT = '/api/v1/account/details'
 
-const balanceFields = [
-  'data_bal_total',
-  'data_bal_principal',
-  'data_bal_interest',
-  'data_bal_court',
-  'data_bal_attorney',
-  'data_bal_nsf',
-  'data_bal_fees',
-  'data_bal_other',
-]
-
 function normalizeAccountDetails(payload) {
-  if (Array.isArray(payload) && payload.length === 0) {
+  const records = Array.isArray(payload) ? payload : [payload]
+
+  if (records.length === 0) {
     throw new Error('The account details response did not include an account record.')
   }
 
-  if (Array.isArray(payload) && payload.length > 1) {
-    throw new Error('The account details response contains more than one account record.')
-  }
+  const totalBalance = records.reduce((total, record) => {
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      throw new Error('The account details service returned an invalid response.')
+    }
 
-  const record = Array.isArray(payload) ? payload[0] : payload
-
-  if (!record || typeof record !== 'object' || Array.isArray(record)) {
-    throw new Error('The account details service returned an invalid response.')
-  }
-
-  if (typeof record.pri_first !== 'string' || typeof record.pri_last !== 'string') {
-    throw new Error('The account details response is missing the customer name.')
-  }
-
-  const balances = {}
-
-  for (const field of balanceFields) {
-    const value = record[field]
+    const value = record.data_bal_total
     const amount =
       typeof value === 'number'
         ? value
@@ -42,21 +21,13 @@ function normalizeAccountDetails(payload) {
           : Number.NaN
 
     if (!Number.isFinite(amount)) {
-      throw new Error(`The account details response is missing a valid ${field} amount.`)
+      throw new Error('The account details response is missing a valid data_bal_total amount.')
     }
 
-    balances[field] = amount
-  }
+    return total + amount
+  }, 0)
 
-  const email = record.pri_email ?? record.email
-  const phone = record.pri_hphone ?? record.pri_phone ?? record.phone ?? record.phoneNumber
-
-  return {
-    ...record,
-    ...balances,
-    email: typeof email === 'string' ? email.trim() : '',
-    phone: typeof phone === 'string' ? phone.trim() : '',
-  }
+  return { data_bal_total: totalBalance }
 }
 
 export async function fetchAccountDetails(token) {
@@ -114,8 +85,5 @@ export async function fetchAccountDetails(token) {
     )
   }
 
-  return {
-    account: normalizeAccountDetails(payload),
-    isMock: false,
-  }
+  return { account: normalizeAccountDetails(payload) }
 }

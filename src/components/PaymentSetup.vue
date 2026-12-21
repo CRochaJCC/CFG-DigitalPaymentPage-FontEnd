@@ -15,17 +15,15 @@ const props = defineProps({
     type: String,
     required: true,
   },
-  isMock: {
-    type: Boolean,
-    default: false,
-  },
 })
 
-const emit = defineEmits(['continue'])
+const PAYMENT_FAILURE_MESSAGE =
+  'Your payment could not be completed. Please contact 1-888-316-2369 for assistance.'
+
+const emit = defineEmits(['continue', 'logout'])
 
 const paymentType = ref('one-time')
 const amount = ref('')
-const showBalanceDetails = ref(false)
 const submitted = ref(false)
 const continueMessage = ref('')
 const checkoutError = ref('')
@@ -39,12 +37,6 @@ const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 let checkoutFlowId = 0
 let expiryTimer = null
 
-const customerName = computed(() =>
-  [props.account.pri_first, props.account.pri_middle, props.account.pri_last]
-    .filter((part) => typeof part === 'string' && part.trim() !== '')
-    .map((part) => part.trim())
-    .join(' '),
-)
 const isCheckoutBusy = computed(() =>
   ['requesting', 'loading-sdk', 'ready', 'completing'].includes(checkoutStatus.value),
 )
@@ -76,16 +68,6 @@ const continueButtonLabel = computed(() => {
 })
 
 const balance = computed(() => props.account.data_bal_total)
-const minimumAmount = computed(() => (balance.value < 1000 ? 25 : 50))
-const balanceDetails = [
-  { field: 'data_bal_principal', label: 'Principal' },
-  { field: 'data_bal_interest', label: 'Interest' },
-  { field: 'data_bal_court', label: 'Court costs' },
-  { field: 'data_bal_attorney', label: 'Attorney fees' },
-  { field: 'data_bal_nsf', label: 'Insufficient funds charges' },
-  { field: 'data_bal_fees', label: 'General fees' },
-  { field: 'data_bal_other', label: 'Other charges' },
-]
 const today = computed(() => formatDateInput(currentDate.value))
 const lastAvailableDate = computed(() => {
   const lastDayOfMonth = new Date(
@@ -126,16 +108,16 @@ const errors = computed(() => {
   }
 
   const result = {}
-  const enteredAmount = String(amount.value)
+  const enteredAmount = String(amount.value).trim()
 
   if (balance.value <= 0) {
     result.amount = 'There is no outstanding balance to pay.'
-  } else if (enteredAmount.trim() === '' || !Number.isFinite(Number(enteredAmount))) {
-    result.amount = 'Enter a valid payment amount.'
-  } else if (Number(amount.value) < minimumAmount.value) {
-    result.amount = `The minimum payment is ${formatMoney(minimumAmount.value)}.`
-  } else if (Number(amount.value) > balance.value) {
-    result.amount = 'The payment cannot exceed the total balance.'
+  } else if (
+    !/^\d+(?:\.\d{1,2})?$/.test(enteredAmount) ||
+    !Number.isFinite(Number(enteredAmount)) ||
+    Number(enteredAmount) <= 0
+  ) {
+    result.amount = 'Enter a positive amount with no more than two decimal places.'
   }
 
   if (paymentType.value === 'recurring') {
@@ -285,7 +267,7 @@ function checkoutFailureMessage(error) {
     return error.message
   }
 
-  return 'Your payment could not be completed. Please contact 1-888-316-2369 for assistance.'
+  return PAYMENT_FAILURE_MESSAGE
 }
 
 async function handleSdkSuccess(flowId, paymentAttemptId, data) {
@@ -315,8 +297,8 @@ async function handleSdkSuccess(flowId, paymentAttemptId, data) {
       'success',
       'Your payment was submitted successfully. Please allow time for your payment to be processed.',
     )
-  } catch (error) {
-    finishCheckout(flowId, 'error', checkoutFailureMessage(error))
+  } catch {
+    finishCheckout(flowId, 'error', PAYMENT_FAILURE_MESSAGE)
   }
 }
 
@@ -404,50 +386,58 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="payment-setup" aria-labelledby="payment-title">
-    <div class="card-heading">
-      <span class="eyebrow">ACCOUNT SUMMARY</span>
-      <h2 id="payment-title">Welcome, {{ customerName }}</h2>
-      <p>Review your balance and choose a payment option.</p>
+  <section
+    v-if="checkoutStatus === 'success'"
+    class="payment-success"
+    role="status"
+    aria-live="polite"
+    aria-labelledby="payment-success-title"
+  >
+    <svg
+      class="payment-success-image"
+      viewBox="0 0 96 96"
+      role="img"
+      aria-labelledby="payment-success-image-title"
+    >
+      <title id="payment-success-image-title">Payment successful</title>
+      <circle cx="48" cy="48" r="44" fill="#eaf7ef" />
+      <path
+        d="m28 49 13 13 28-29"
+        fill="none"
+        stroke="#247548"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="7"
+      />
+    </svg>
+    <span class="eyebrow">PAYMENT SCHEDULED</span>
+    <h2 id="payment-success-title">Your payment was scheduled successfully</h2>
+    <p class="payment-success-copy">
+      Your payment of <strong>{{ formatMoney(amount) }}</strong> has been scheduled.
+      Please allow time for it to be processed.
+    </p>
+    <button class="validate-button payment-success-exit" type="button" @click="emit('logout')">
+      Exit
+    </button>
+  </section>
+
+  <section v-else class="payment-setup" aria-labelledby="payment-title">
+    <div class="card-heading account-summary-header">
+      <div>
+        <span class="eyebrow">ACCOUNT SUMMARY</span>
+        <h2 id="payment-title">Account summary</h2>
+      </div>
+      <button class="validate-button account-summary-exit" type="button" @click="emit('logout')">
+        Exit
+      </button>
     </div>
 
-    <p v-if="isMock" class="demo-notice" role="note">
-      Demonstration account data is shown until the account details endpoint is configured.
-    </p>
-
-    <section
-      class="debt-summary"
-      :class="{ 'details-expanded': showBalanceDetails }"
-      aria-label="Total debt"
-    >
+    <section class="debt-summary" aria-label="Total balance">
       <div>
-        <p class="summary-label">Total debt</p>
+        <p class="summary-label">Total balance</p>
         <strong class="summary-amount">{{ formatMoney(balance) }}</strong>
       </div>
-      <button
-        :disabled="isCheckoutLocked"
-        class="info-button"
-        type="button"
-        aria-controls="balance-details"
-        :aria-expanded="showBalanceDetails"
-        @click="showBalanceDetails = !showBalanceDetails"
-      >
-        {{ showBalanceDetails ? 'Hide details' : 'ⓘ Balance details' }}
-      </button>
     </section>
-
-    <div
-      v-if="showBalanceDetails"
-      id="balance-details"
-      class="balance-breakdown"
-      role="region"
-      aria-label="Balance details"
-    >
-      <div v-for="item in balanceDetails" :key="item.field" class="balance-row">
-        <span>{{ item.label }}</span>
-        <span>{{ formatMoney(account[item.field]) }}</span>
-      </div>
-    </div>
 
     <form class="verification-form payment-form" novalidate @submit.prevent="continueToPayment">
       <section class="payment-fields" aria-labelledby="payment-title">
@@ -562,25 +552,22 @@ onBeforeUnmount(() => {
               :disabled="isCheckoutLocked"
               type="number"
               inputmode="decimal"
-              :min="minimumAmount"
-              :max="balance"
+              min="0.01"
               step="0.01"
               :aria-invalid="Boolean(errors.amount)"
-              aria-describedby="minimum-payment-help"
+              aria-describedby="payment-amount-help"
               @input="resetFeedback"
             />
           </div>
-          <p id="minimum-payment-help" class="field-help">
-            Minimum payment: {{ formatMoney(minimumAmount) }}. Payment cannot exceed your total
-            balance.
+          <p id="payment-amount-help" class="field-help">
+            {{
+              paymentType === 'recurring'
+                ? 'Recurring amounts and billing intervals follow the configured Zūm Rails plan.'
+                : 'Enter any positive amount, whether it is less than or greater than your total balance.'
+            }}
           </p>
           <p v-if="errors.amount" class="field-error" role="alert">{{ errors.amount }}</p>
         </div>
-
-        <p class="minimum-payment-contact">
-          To pay less than the minimum, please call
-          <a href="tel:18883162369">1-888-316-2369</a>.
-        </p>
       </section>
 
       <button class="validate-button" type="submit" :disabled="isCheckoutLocked">

@@ -129,9 +129,26 @@ a:focus-visible {
   padding: 8px 0 22px;
 }
 
+.account-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.account-summary-header h2 {
+  margin-bottom: 0;
+}
+
+.account-summary-exit {
+  width: min(120px, 30%);
+  min-height: 40px;
+  flex: 0 0 auto;
+  margin-top: 0;
+}
+
 .payment-setup .card-heading::after,
-.debt-summary::after,
-.balance-breakdown::after {
+.debt-summary::after {
   position: absolute;
   right: calc(50% - 50vw + clamp(24px, 4vw, 64px));
   bottom: 0;
@@ -139,10 +156,6 @@ a:focus-visible {
   height: 1px;
   background: rgba(198, 211, 224, 0.85);
   content: '';
-}
-
-.debt-summary.details-expanded::after {
-  display: none;
 }
 
 .customer-info {
@@ -539,6 +552,55 @@ a:focus-visible {
   color: #286744;
 }
 
+.payment-success {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: min(100%, 760px);
+  margin: 20px auto;
+  padding: clamp(30px, 6vw, 58px);
+  border: 1px solid #c9e6d5;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 18px 55px rgba(27, 55, 81, 0.09);
+  text-align: center;
+}
+
+.payment-success-image {
+  width: 88px;
+  height: 88px;
+}
+
+.payment-success .eyebrow {
+  color: #286744;
+}
+
+.payment-success h2 {
+  max-width: 620px;
+  margin: 0;
+  color: var(--navy);
+  font-size: clamp(26px, 4vw, 36px);
+  letter-spacing: -0.8px;
+  line-height: 1.2;
+}
+
+.payment-success-copy {
+  max-width: 520px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.payment-success-copy strong {
+  color: #286744;
+}
+
+.payment-success-exit {
+  width: min(220px, 100%);
+  margin-top: 4px;
+}
+
 .error-status {
   border: 1px solid #f1c7cb;
   background: #fff5f5;
@@ -562,17 +624,6 @@ a:focus-visible {
   color: var(--muted);
 }
 
-.demo-notice {
-  margin: 14px 0 0;
-  padding: 10px 12px;
-  border: 1px solid #f0dda8;
-  border-radius: 7px;
-  background: #fff9e9;
-  color: #745b1d;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
 .debt-summary {
   display: flex;
   position: relative;
@@ -593,38 +644,6 @@ a:focus-visible {
   color: var(--navy);
   font-size: 25px;
   font-variant-numeric: tabular-nums;
-}
-
-.info-button {
-  padding: 8px 10px;
-  border: 1px solid #bdd0df;
-  border-radius: 7px;
-  background: #fff;
-  color: var(--blue-dark);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.balance-breakdown {
-  display: grid;
-  position: relative;
-  gap: 10px;
-  padding: 16px 0 20px;
-  background: transparent;
-}
-
-.balance-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: #41586c;
-  font-size: 12px;
-}
-
-.balance-row span:last-child {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 .payment-form {
@@ -651,8 +670,7 @@ a:focus-visible {
   grid-column: 1;
 }
 
-.payment-amount-field,
-.minimum-payment-contact {
+.payment-amount-field {
   grid-column: 1;
 }
 
@@ -739,18 +757,6 @@ a:focus-visible {
 .amount-input input:focus {
   border: 0;
   box-shadow: none;
-}
-
-.minimum-payment-contact {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.minimum-payment-contact a {
-  color: var(--blue-dark);
-  font-weight: 600;
 }
 
 .privacy-note {
@@ -859,8 +865,7 @@ a:focus-visible {
   }
 
   .payment-setup .card-heading::after,
-  .debt-summary::after,
-  .balance-breakdown::after {
+  .debt-summary::after {
     right: calc(50% - 50vw + 18px);
     left: calc(50% - 50vw + 18px);
   }
@@ -902,6 +907,10 @@ a:focus-visible {
     padding-bottom: 18px;
   }
 
+  .account-summary-header {
+    align-items: flex-start;
+  }
+
   .field-group-heading {
     align-items: flex-start;
     flex-direction: column;
@@ -939,8 +948,7 @@ a:focus-visible {
   .payment-fields h3,
   .payment-type-options,
   .payment-amount-field,
-  .recurring-fields,
-  .minimum-payment-contact {
+  .recurring-fields {
     grid-column: 1;
   }
 

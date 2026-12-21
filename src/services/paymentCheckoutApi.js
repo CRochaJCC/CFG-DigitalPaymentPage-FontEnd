@@ -167,8 +167,8 @@ export async function completePaymentCheckout(token, paymentAttemptId, userId) {
     throw error
   }
 
-  const payload = await readJsonResponse(response, 'payment completion service')
-  if (!response.ok) {
+  if (response.status !== 200) {
+    const payload = await readJsonResponse(response, 'payment completion service')
     throw new Error(
       firstValidationError(payload) ||
         (typeof payload?.message === 'string'
@@ -177,23 +177,6 @@ export async function completePaymentCheckout(token, paymentAttemptId, userId) {
     )
   }
 
-  const hasTransactionId =
-    typeof payload?.transaction_id === 'string' && UUID_PATTERN.test(payload.transaction_id)
-  const hasSubscriptionId =
-    typeof payload?.subscription_id === 'string' && UUID_PATTERN.test(payload.subscription_id)
-
-  if (
-    !payload ||
-    typeof payload !== 'object' ||
-    payload.payment_attempt_id !== paymentAttemptId ||
-    typeof payload.status !== 'string' ||
-    payload.status === '' ||
-    (!hasTransactionId && !hasSubscriptionId)
-  ) {
-    throw new Error('The payment completion service returned an invalid response.')
-  }
-
-  return payload
 }
 
 export function loadZumRailsSdk(sdkUrl) {

@@ -90,7 +90,7 @@ describe('payment checkout API', () => {
 
     await expect(
       completePaymentCheckout('verification-token', paymentAttemptId, userId),
-    ).resolves.toMatchObject({ status: 'Scheduled' })
+    ).resolves.toBeUndefined()
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/account/payment-checkout/complete',
@@ -102,6 +102,32 @@ describe('payment checkout API', () => {
         }),
       }),
     )
+  })
+
+  it('accepts a successful completion response without validating its body', async () => {
+    const response = {
+      ok: true,
+      status: 200,
+      json: vi.fn().mockRejectedValue(new SyntaxError('invalid JSON')),
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+
+    await expect(
+      completePaymentCheckout('verification-token', paymentAttemptId, userId),
+    ).resolves.toBeUndefined()
+
+    expect(response.json).not.toHaveBeenCalled()
+  })
+
+  it('rejects a completion response that is not HTTP 200', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ message: 'Payment provider unavailable.' }, 202)),
+    )
+
+    await expect(
+      completePaymentCheckout('verification-token', paymentAttemptId, userId),
+    ).rejects.toThrow('Payment provider unavailable.')
   })
 
   it('does not load an SDK from a URL outside the approved Zūm Rails hosts', async () => {

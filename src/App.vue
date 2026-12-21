@@ -19,7 +19,7 @@
         >
           <h1 id="welcome-title">Welcome to the payment portal</h1>
           <p>
-            Here you can make secure online payments through the ZoomRails platform. To continue, we
+            Here you can make secure online payments through the Zum Rails platform. To continue, we
             need to authenticate your identity. If you need assistance, please contact our Customer
             Experience line.
           </p>
@@ -51,7 +51,7 @@
           v-else-if="accountDetails"
           :account="accountDetails"
           :verification-token="verificationToken"
-          :is-mock="isMockAccount"
+          @logout="handleLogout"
         />
       </div>
     </main>
@@ -87,7 +87,6 @@ const verificationToken = ref('')
 const accountDetails = ref(null)
 const accountDetailsError = ref('')
 const isLoadingAccountDetails = ref(false)
-const isMockAccount = ref(false)
 
 async function loadAccountDetails() {
   if (!verificationToken.value) {
@@ -100,7 +99,6 @@ async function loadAccountDetails() {
   try {
     const result = await fetchAccountDetails(verificationToken.value)
     accountDetails.value = result.account
-    isMockAccount.value = result.isMock
   } catch (error) {
     if (!(error instanceof Error)) {
       throw error
@@ -115,5 +113,11 @@ async function loadAccountDetails() {
 async function handleVerified(token) {
   verificationToken.value = token
   await loadAccountDetails()
+}
+
+function handleLogout() {
+  verificationToken.value = ''
+  accountDetails.value = null
+  accountDetailsError.value = ''
 }
 </script>

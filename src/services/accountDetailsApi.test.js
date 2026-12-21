@@ -24,7 +24,7 @@ describe('fetchAccountDetails', () => {
     vi.unstubAllEnvs()
   })
 
-  it('uses the account details endpoint with a bearer token and parses its single-record array', async () => {
+  it('uses the account details endpoint and returns only the total balance', async () => {
     vi.stubEnv('VITE_ACCOUNT_DETAILS_ENDPOINT', '')
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -41,31 +41,27 @@ describe('fetchAccountDetails', () => {
         Authorization: 'Bearer verification-token',
       },
     })
-    expect(result.isMock).toBe(false)
-    expect(result.account.data_bal_total).toBe(1287.65)
-    expect(result.account.pri_first).toBe('Jordan')
-    expect(result.account.email).toBe('jordan@example.com')
-    expect(result.account.phone).toBe('416-555-0100')
+    expect(result.account).toEqual({ data_bal_total: 1287.65 })
   })
 
-  it('rejects a single-record array with a missing balance amount', async () => {
+  it('rejects a response with a missing total balance amount', async () => {
     vi.stubEnv('VITE_ACCOUNT_DETAILS_ENDPOINT', '/api/v1/account/details')
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
         json: vi.fn().mockResolvedValue([
-          { ...accountDetails, data_bal_interest: null },
+          { ...accountDetails, data_bal_total: null },
         ]),
       }),
     )
 
     await expect(fetchAccountDetails('verification-token')).rejects.toThrow(
-      'The account details response is missing a valid data_bal_interest amount.',
+      'The account details response is missing a valid data_bal_total amount.',
     )
   })
 
-  it('rejects multiple account records instead of selecting one implicitly', async () => {
+  it('combines multiple balance records without retaining personal or balance details', async () => {
     vi.stubEnv('VITE_ACCOUNT_DETAILS_ENDPOINT', '/api/v1/account/details')
     vi.stubGlobal(
       'fetch',
@@ -75,9 +71,9 @@ describe('fetchAccountDetails', () => {
       }),
     )
 
-    await expect(fetchAccountDetails('verification-token')).rejects.toThrow(
-      'The account details response contains more than one account record.',
-    )
+    await expect(fetchAccountDetails('verification-token')).resolves.toEqual({
+      account: { data_bal_total: 2575.3 },
+    })
   })
 
   it('shows a user-friendly message when the API cannot find account details', async () => {
