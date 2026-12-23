@@ -351,6 +351,12 @@ a:focus-visible {
   font-weight: 700;
 }
 
+.date-picker-month-navigation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .date-picker-back,
 .date-picker-close {
   padding: 4px 7px;

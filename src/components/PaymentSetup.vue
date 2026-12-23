@@ -32,6 +32,9 @@ const checkoutExpiresAt = ref(null)
 const secondsUntilExpiry = ref(0)
 const currentDate = ref(getTorontoTodayAsLocalDate())
 const startDate = ref(formatDateInput(currentDate.value))
+const calendarViewDate = ref(
+  new Date(currentDate.value.getFullYear(), currentDate.value.getMonth(), 1),
+)
 const datePickerOpen = ref(false)
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 let checkoutFlowId = 0
@@ -70,30 +73,28 @@ const continueButtonLabel = computed(() => {
 const balance = computed(() => props.account.data_bal_total)
 const today = computed(() => formatDateInput(currentDate.value))
 const lastAvailableDate = computed(() => {
-  const lastDayOfMonth = new Date(
-    currentDate.value.getFullYear(),
-    currentDate.value.getMonth() + 1,
-    0,
-  )
-  const lastDateWithinThirtyDays = new Date(
+  const lastDate = new Date(
     currentDate.value.getFullYear(),
     currentDate.value.getMonth(),
     currentDate.value.getDate() + 30,
   )
 
-  return formatDateInput(
-    lastDayOfMonth < lastDateWithinThirtyDays ? lastDayOfMonth : lastDateWithinThirtyDays,
-  )
+  return formatDateInput(lastDate)
 })
 const calendarMonth = computed(() =>
-  currentDate.value.toLocaleString('en-US', { month: 'long' }),
+  calendarViewDate.value.toLocaleString('en-US', { month: 'long' }),
 )
+const calendarMonthKey = computed(() => formatDateInput(calendarViewDate.value).slice(0, 7))
 const calendarMonthLabel = computed(
-  () => `${calendarMonth.value} ${currentDate.value.getFullYear()}`,
+  () => `${calendarMonth.value} ${calendarViewDate.value.getFullYear()}`,
+)
+const canNavigateToPreviousMonth = computed(() => calendarMonthKey.value > today.value.slice(0, 7))
+const canNavigateToNextMonth = computed(
+  () => calendarMonthKey.value < lastAvailableDate.value.slice(0, 7),
 )
 const calendarDays = computed(() => {
-  const year = currentDate.value.getFullYear()
-  const month = currentDate.value.getMonth()
+  const year = calendarViewDate.value.getFullYear()
+  const month = calendarViewDate.value.getMonth()
   const firstWeekday = new Date(year, month, 1).getDay()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
 
@@ -122,9 +123,9 @@ const errors = computed(() => {
 
   if (paymentType.value === 'recurring') {
     if (!startDate.value) {
-      result.startDate = 'Select a day for the first payment.'
+      result.startDate = 'Select a date for the first payment.'
     } else if (startDate.value < today.value || startDate.value > lastAvailableDate.value) {
-      result.startDate = 'Choose an available day in the current month.'
+      result.startDate = 'Choose a date within the next 30 calendar days.'
     }
   }
 
@@ -172,6 +173,11 @@ function resetFeedback() {
 
 function refreshDateLimits() {
   currentDate.value = getTorontoTodayAsLocalDate()
+  calendarViewDate.value = new Date(
+    currentDate.value.getFullYear(),
+    currentDate.value.getMonth(),
+    1,
+  )
 }
 
 function handlePaymentTypeChange() {
@@ -186,7 +192,7 @@ function openDatePicker() {
 
 function isUnavailableDate(day) {
   const date = formatDateInput(
-    new Date(currentDate.value.getFullYear(), currentDate.value.getMonth(), day),
+    new Date(calendarViewDate.value.getFullYear(), calendarViewDate.value.getMonth(), day),
   )
 
   return date < today.value || date > lastAvailableDate.value
@@ -196,8 +202,16 @@ function isSelectedDay(day) {
   return (
     startDate.value ===
     formatDateInput(
-      new Date(currentDate.value.getFullYear(), currentDate.value.getMonth(), day),
+      new Date(calendarViewDate.value.getFullYear(), calendarViewDate.value.getMonth(), day),
     )
+  )
+}
+
+function changeCalendarMonth(offset) {
+  calendarViewDate.value = new Date(
+    calendarViewDate.value.getFullYear(),
+    calendarViewDate.value.getMonth() + offset,
+    1,
   )
 }
 
@@ -207,14 +221,24 @@ function selectStartDate(day) {
   }
 
   startDate.value = formatDateInput(
-    new Date(currentDate.value.getFullYear(), currentDate.value.getMonth(), day),
+    new Date(calendarViewDate.value.getFullYear(), calendarViewDate.value.getMonth(), day),
   )
   resetFeedback()
   datePickerOpen.value = false
 }
 
-function formatSelectedDay(value) {
-  return value ? `Day ${Number(value.split('-')[2])}` : 'Select a day'
+function formatSelectedDate(value) {
+  if (!value) {
+    return 'Select a date'
+  }
+
+  const [year, month, day] = value.split('-').map(Number)
+
+  return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  })
 }
 
 function clearExpiryTimer() {
@@ -490,7 +514,7 @@ onBeforeUnmount(() => {
                 :disabled="isCheckoutLocked"
                 @click="openDatePicker"
               >
-                <span>{{ formatSelectedDay(startDate) }}</span>
+                <span>{{ formatSelectedDate(startDate) }}</span>
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M6 2.5v3m8-3v3M3.5 7h13m-12-3h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" />
                 </svg>
@@ -500,10 +524,30 @@ onBeforeUnmount(() => {
                 id="payment-date-picker"
                 class="date-picker-panel"
                 role="dialog"
-                aria-label="Select first payment day"
+                aria-label="Select first payment date"
               >
                 <div class="date-picker-heading">
-                  <h2>{{ calendarMonthLabel }}</h2>
+                  <div class="date-picker-month-navigation">
+                    <button
+                      class="date-picker-back"
+                      type="button"
+                      aria-label="Previous month"
+                      :disabled="isCheckoutLocked || !canNavigateToPreviousMonth"
+                      @click="changeCalendarMonth(-1)"
+                    >
+                      ‹
+                    </button>
+                    <h2>{{ calendarMonthLabel }}</h2>
+                    <button
+                      class="date-picker-back"
+                      type="button"
+                      aria-label="Next month"
+                      :disabled="isCheckoutLocked || !canNavigateToNextMonth"
+                      @click="changeCalendarMonth(1)"
+                    >
+                      ›
+                    </button>
+                  </div>
                   <button
                     class="date-picker-close"
                     type="button"
@@ -522,7 +566,7 @@ onBeforeUnmount(() => {
                     <button
                       v-if="day !== null"
                       type="button"
-                      :aria-label="`Choose ${calendarMonth} ${day}, ${currentDate.getFullYear()}`"
+                      :aria-label="`Choose ${calendarMonth} ${day}, ${calendarViewDate.getFullYear()}`"
                       :aria-pressed="isSelectedDay(day)"
                       :disabled="isCheckoutLocked || isUnavailableDate(day)"
                       @click="selectStartDate(day)"
@@ -534,7 +578,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <p id="payment-date-help" class="field-help">
-              Choose a day in the current month.
+              Choose a date within the next 30 calendar days.
             </p>
             <p v-if="errors.startDate" class="field-error" role="alert">
               {{ errors.startDate }}

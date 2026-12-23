@@ -127,7 +127,7 @@ describe('AccountVerificationForm', () => {
   it('sends a null postal code when only date of birth is provided', async () => {
     await enterValue('#account-number', '123456')
     await selectBirthDate(2000, 'February', 29)
-    expect(container.querySelector('#date-of-birth').textContent).toContain('02/29/2000')
+    expect(container.querySelector('#date-of-birth').textContent).toContain('2000-02-29')
     await submitForm()
 
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
@@ -136,6 +136,21 @@ describe('AccountVerificationForm', () => {
       date_of_birth: '2000-02-29',
     })
     expect(container.querySelector('[role="status"]').textContent).toContain('verified')
+  })
+
+  it('displays and submits the birth date in the database YYYY-MM-DD format', async () => {
+    await enterValue('#account-number', '1006P098')
+    await selectBirthDate(1979, 'January', 27)
+
+    expect(container.querySelector('#date-of-birth').textContent).toContain('1979-01-27')
+
+    await submitForm()
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+      account_number: '1006P098',
+      postal_code: null,
+      date_of_birth: '1979-01-27',
+    })
   })
 
   it('displays the API error when account verification fails', async () => {

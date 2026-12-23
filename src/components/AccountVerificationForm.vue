@@ -128,15 +128,6 @@ function isSelectedDay(day) {
   return form.dateOfBirth ===
     `${selectedYear.value}-${String(selectedMonth.value + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
-
-function formatDate(value) {
-  const [year, month, day] = value.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString('en-US', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
-}
 </script>
 
 <template>
@@ -232,7 +223,7 @@ function formatDate(value) {
               "
               @click="openDatePicker"
               >
-              <span>{{ form.dateOfBirth ? formatDate(form.dateOfBirth) : 'Select date of birth' }}</span>
+              <span>{{ form.dateOfBirth || 'Select date of birth' }}</span>
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M6 2.5v3m8-3v3M3.5 7h13m-12-3h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" />
               </svg>
@@ -322,7 +313,7 @@ function formatDate(value) {
               {{ errors.dateOfBirth }}
             </p>
             <p v-else id="date-of-birth-help" class="field-help">
-              Select a date. Only dates for adults are available.
+              Date format: YYYY-MM-DD. Only dates for adults are available.
             </p>
           </div>
         </div>

@@ -210,7 +210,7 @@ describe('PaymentSetup', () => {
     )
   })
 
-  it('shows the current month and uses the selected day as the recurring payment date', async () => {
+  it('allows dates up to 30 calendar days ahead and displays the full selected date', async () => {
     container.querySelector('input[value="recurring"]').click()
     await nextTick()
 
@@ -221,9 +221,16 @@ describe('PaymentSetup', () => {
     expect(container.querySelector('[aria-label="Choose December 9, 2026"]').disabled).toBe(true)
     expect(container.querySelector('[aria-label="Choose December 10, 2026"]').disabled).toBe(false)
     expect(container.querySelector('[aria-label="Choose December 31, 2026"]').disabled).toBe(false)
-    expect(container.querySelector('[aria-label="Next month"]')).toBeNull()
-    container.querySelector('[aria-label="Choose December 31, 2026"]').click()
+    expect(container.querySelector('[aria-label="Next month"]').disabled).toBe(false)
+    container.querySelector('[aria-label="Next month"]').click()
     await nextTick()
+
+    expect(container.querySelector('.date-picker-heading h2').textContent).toBe('January 2027')
+    expect(container.querySelector('[aria-label="Choose January 9, 2027"]').disabled).toBe(false)
+    expect(container.querySelector('[aria-label="Choose January 10, 2027"]').disabled).toBe(true)
+    container.querySelector('[aria-label="Choose January 9, 2027"]').click()
+    await nextTick()
+    expect(container.querySelector('#payment-start-date').textContent).toContain('January 9, 2027')
     await enterValue('#payment-amount', '50')
     await submitPayment()
     await flushAsync()
@@ -231,13 +238,13 @@ describe('PaymentSetup', () => {
     expect(onContinue).toHaveBeenCalledWith({
       type: 'recurring',
       amount: 50,
-      paymentDate: '2026-12-31',
-      startDate: '2026-12-31',
+      paymentDate: '2027-01-09',
+      startDate: '2027-01-09',
     })
     expect(createPaymentCheckout).toHaveBeenCalledWith(
       'verification-token',
       50,
-      '2026-12-31',
+      '2027-01-09',
       true,
     )
   })
@@ -249,7 +256,9 @@ describe('PaymentSetup', () => {
     await submitPayment()
     await flushAsync()
 
-    expect(container.querySelector('#payment-start-date').textContent).toContain('Day 10')
+    expect(container.querySelector('#payment-start-date').textContent).toContain(
+      'December 10, 2026',
+    )
     expect(createPaymentCheckout).toHaveBeenCalledWith(
       'verification-token',
       50,
